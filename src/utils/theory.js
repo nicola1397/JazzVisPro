@@ -135,6 +135,14 @@ export function chordToneLabels(intervals) {
   })
 }
 
+// Degree name inside a scale: the same pitch is b5 or #11, b13 or #5, b3 or #9 by context
+export function degreeShort(iv, scale) {
+  if (iv === 3 && scale.includes(4) && scale.includes(1)) return '#9'
+  if (iv === 6 && scale.includes(5)) return 'b5'
+  if (iv === 8 && !scale.includes(9) && [7, 5, 1].some(x => scale.includes(x))) return 'b13'
+  return INTERVAL_COLORS[iv]?.short || ''
+}
+
 // Letter steps of each degree for scales that do not have 7 notes (or that repeat a letter).
 const SCALE_STEPS = {
   'Diminuita (T/S)':      [0, 1, 2, 3, 4, 4, 5, 6],     // 1 2 b3 4 b5 #5 6 7

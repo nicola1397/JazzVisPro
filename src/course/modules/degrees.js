@@ -37,6 +37,7 @@ export function degreeInKeyDrill() {
         prompt: T(`Qual è il <strong>${d + 1}° grado</strong> di <strong>${pretty(key)}</strong> maggiore?`, `What is the <strong>${ord(d + 1).en} degree</strong> of <strong>${pretty(key)}</strong> major?`),
         review: T(`${d + 1}° di ${pretty(key)} = <strong>${pretty(note)}</strong>`, `${ord(d + 1).en} of ${pretty(key)} = <strong>${pretty(note)}</strong>`),
         options: shuffle(scaleNotes(key)).map(n => ({ label: pretty(n), ok: n === note })),
+        noHotkeys: true,
       }
     }
     return {
@@ -276,13 +277,16 @@ export default {
               const d = nextDeg(), key = pick(KEY_NAMES), shape = pick(['E', 'A'])
               const box = scaleBox(key, shape)
               const w = shapeWindow(shape, box.p)
+              const used = box.dots.map(x => x.f), lo = Math.min(...used), hi = Math.max(...used)
+              const wanted = []
+              for (let s = 0; s < 6; s++) for (let f = lo; f <= hi; f++) if (mod12(pcAt(s, f) - keyPc(key)) === MAJOR[d]) wanted.push(degDot(key, s, f))
               return {
                 key: `map:${d}`,
                 prompt: T(`${pretty(key)} maggiore: clicca tutti i <strong>${d + 1}</strong> (${DEGREE_NAMES.it[d]}) nella zona`, `${pretty(key)} major: click every <strong>${d + 1}</strong> (${DEGREE_NAMES.en[d]}) in the area`),
-                from: w.from, to: w.to, labels: 'degree',
-                boxes: [{ from: box.lo, to: box.hi, label: shape }],
+                from: Math.min(w.from, lo), to: Math.max(w.to, hi), labels: 'degree',
+                boxes: [{ from: lo, to: hi, label: shape }],
                 dots: box.dots.filter(x => x.semi === 0).map(x => ({ ...x, color: RED })),
-                targets: box.dots.filter(x => x.semi === MAJOR[d]),
+                targets: wanted,
               }
             }
           })() },
@@ -295,7 +299,7 @@ export default {
       blocks: [
         P('Il gioco che allena a "vedere" i gradi: le fondamentali sono segnate, una nota si accende e tu dici il grado. All\'inizio ragionerai sulla forma (corda vicina, un tasto indietro: 3); a forza di ripetere, la risposta arriva prima del ragionamento. È lì che la conoscenza diventa inconscia.',
           'The game that trains you to "see" degrees: the roots are marked, a note lights up and you name the degree. At first you will reason about the shape (next string, one fret back: 3); with repetition the answer comes before the reasoning. That is when the knowledge becomes unconscious.'),
-        { type: 'speed', title: T('Che grado è?', 'Which degree?'), count: 16, levels: [4, 2.5, 1.6], make: flashDegreeDrill() },
+        { type: 'speed', title: T('Che grado è?', 'Which degree?'), count: 16, levels: [5, 3.2, 2.2], make: flashDegreeDrill() },
       ],
     },
 
@@ -326,7 +330,7 @@ export default {
           ]) },
         P('Sul manico ogni grado alterato è il vicino di un grado che già conosci: la b3 un tasto sotto la 3, la b7 un tasto sotto la 7, la #4 un tasto sopra la 4.',
           'On the neck each altered degree is the neighbour of a degree you already know: b3 one fret below 3, b7 one fret below 7, #4 one fret above 4.'),
-        { type: 'speed', title: T('Tutti i dodici gradi', 'All twelve degrees'), count: 16, levels: [5, 3.2, 2], make: chromaticDegreeDrill() },
+        { type: 'speed', title: T('Tutti i dodici gradi', 'All twelve degrees'), count: 16, levels: [7, 4.5, 3], make: chromaticDegreeDrill() },
       ],
     },
 
@@ -348,7 +352,7 @@ export default {
             ['One step at a time:', 'first only 1, 3 and 5 (the stable notes), then all seven.'],
           ] },
         { type: 'quiz', title: T('1, 3 o 5?', '1, 3 or 5?'), need: 6, make: earDegreeDrill([0, 2, 4]) },
-        { type: 'speed', title: T('Tutti e sette a orecchio', 'All seven by ear'), count: 12, levels: [5, 3, 2], make: earDegreeDrill(),
+        { type: 'speed', title: T('Tutti e sette a orecchio', 'All seven by ear'), count: 12, levels: [7, 4.5, 3], make: earDegreeDrill(),
           tip: T('Il tempo parte quando la nota ha suonato.', 'The timer starts once the note has sounded.') },
       ],
     },

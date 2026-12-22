@@ -521,7 +521,8 @@ export default {
   'cf.voicings':'Altre diteggiature di {0}','cf.load-voicing':'Clicca per metterla sul manico','cf.yours':'La tua',
   'cf.loading':'Caricamento diteggiature...','cf.no-voicings':'Nessuna diteggiatura disponibile.','cf.no-chord':'Nessun accordo trovato.',
   // Guided path: flash drills, memory and ear
-  'cr.speed':'Lampo','cr.memory':'Memoria','cr.memorize':'Memorizza…','cr.peek':'Rivedi','cr.listen-again':'Riascolta',
+  'cr.speed':'Lampo','cr.flash-go':'Mostra le note',
+  'cr.memory':'Memoria','cr.memorize':'Memorizza…','cr.peek':'Rivedi','cr.listen-again':'Riascolta',
   'cr.medal-1':'Bronzo','cr.medal-2':'Argento','cr.medal-3':'Oro','cr.level':'Livello','cr.levels':'Livelli','cr.locked':'supera il livello prima',
   'cr.speed-how':'{n} domande a tempo. Passi il livello con almeno il {p}% di risposte giuste e un tempo medio sotto la soglia. Le risposte sbagliate o lente tornano poco dopo.',
   'cr.speed-start':'Via','cr.best':'Migliore','cr.next-level':'Livello successivo',

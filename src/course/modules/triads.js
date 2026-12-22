@@ -57,7 +57,7 @@ function findTriadTask(sets, qualities) {
       inv, key: `triad:${set}:${quality}:${inv}`,
       prompt: T(`Trova <strong>${chordName(key, quality)}</strong> in <strong>${INV.it[inv]}</strong> sulle corde ${SET_LABEL[set]}`,
         `Find <strong>${chordName(key, quality)}</strong> in <strong>${INV.en[inv]}</strong> on strings ${SET_LABEL[set]}`),
-      hint: T(`Dal basso: ${ORDER[inv]}. Va bene qualsiasi ottava.`, `From the bottom: ${ORDER[inv]}. Any octave is fine.`),
+      hint: T(`Dal basso: ${quality === 'minor' ? ORDER[inv].replace('3', 'b3') : ORDER[inv]}. Va bene qualsiasi ottava.`, `From the bottom: ${quality === 'minor' ? ORDER[inv].replace('3', 'b3') : ORDER[inv]}. Any octave is fine.`),
       from: 0, to: 15, labels: 'degree', focus: SETS[set],
       groups,
     }
@@ -67,7 +67,7 @@ function findTriadTask(sets, qualities) {
 // "Which inversion is it?": a triad with its note names on three strings.
 export function inversionQuiz() {
   return (i, prev) => {
-    const set = pick(['top', 'mid', 'low'])
+    const set = pick(['top', 'mid', 'low', 'bass'])
     const quality = pick(['major', 'major', 'minor'])
     const key = pick(quality === 'minor' ? MINOR_KEYS : KEY_NAMES)
     const vs = voicings(key, quality, set)

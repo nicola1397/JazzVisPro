@@ -16,7 +16,7 @@ export function gripDiagram(key, shape, quality = 'major', minFret = 0, extra = 
 }
 
 const SHAPE_TEXT = {
-  C: T('fondamentale sulla 5ª corda (anulare) e sulla 2ª (indice)', 'root on the 5th string (ring finger) and on the 2nd (index)'),
+  C: T('fondamentale sulla 5ª e sulla 2ª corda (da aperta: anulare e indice; spostata: mignolo e medio)', 'root on the 5th and 2nd strings (open: ring and index fingers; moved: little and middle fingers)'),
   A: T('fondamentale sulla 5ª corda (indice) e sulla 3ª', 'root on the 5th string (index) and on the 3rd'),
   G: T('fondamentale sulla 6ª, sulla 3ª e sulla 1ª corda', 'root on the 6th, 3rd and 1st strings'),
   E: T('fondamentale sulla 6ª, sulla 4ª e sulla 1ª corda', 'root on the 6th, 4th and 1st strings'),
@@ -91,7 +91,8 @@ export function whichShapeQuiz(qualities = ['major']) {
     const key = pick(keysForShape(shape, 1, 10, quality === 'minor' ? MINOR_KEYS : undefined))
     const name = quality === 'minor' ? MINOR_KEY_NAME(key) : MAJOR_KEY_NAME(key)
     const g = playableGrip(key, shape, quality, 1)
-    const where = gripRoots(g.dots), way = direction(g.dots)
+    const full = cagedGrip(key, shape, quality, 1).dots
+    const where = gripRoots(full), way = direction(full)
     return {
       shape, key: `which:${shape}:${quality}`,
       prompt: T(`Questo è un accordo di <strong>${name}</strong>. Con quale forma?`, `This is a <strong>${name}</strong> chord. Which shape?`),

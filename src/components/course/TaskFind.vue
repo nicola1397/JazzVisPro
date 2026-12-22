@@ -18,6 +18,9 @@
         <button class="jd-toolbtn ct-listen" type="button" :disabled="playing" @click="playRound">▶ {{ t(heard ? 'cr.listen-again' : 'cr.listen') }}</button>
       </div>
 
+      <div v-if="phase === 'ready'" class="ct-flash">
+        <button class="jd-toolbtn" type="button" @click="showFlash(round.flash)">{{ t('cr.flash-go') }}</button>
+      </div>
       <div v-if="phase === 'show'" class="ct-flash" aria-live="polite">
         <span>{{ t('cr.memorize') }}</span>
         <span class="ct-flash-bar"><span class="ct-flash-fill" :style="{ animationDuration: flashMs + 'ms' }"></span></span>
@@ -25,7 +28,7 @@
 
       <NeckDiagram
         :from="round.from ?? 0" :to="round.to ?? 12"
-        :dots="shownDots" :labels="round.labels || 'note'" :toggle="false"
+        :dots="shownDots" :labels="round.labels || 'note'" :toggle="false" :fit="!!round.flash"
         :focus="round.focus || []" :boxes="round.boxes || []"
         :clickable="phase === 'ask'"
         @pick="onPick"
@@ -92,7 +95,7 @@ const round = ref(null)
 const found = ref(new Set())
 const seqHits = ref([])         // sequence rounds: [{ s, f, label }] in the order played
 const wrongs = ref([])          // [{ s, f, id }]
-const phase = ref('ask')        // show | ask | solved
+const phase = ref('ask')        // ready | show | ask | solved
 const finished = ref(false)
 const status = ref('')
 const statusClass = ref('')
@@ -121,8 +124,7 @@ function newRound() {
   status.value = ''
   statusClass.value = ''
   heard.value = false
-  if (r.flash) showFlash(r.flash)
-  else phase.value = 'ask'
+  phase.value = r.flash ? 'ready' : 'ask'
   if (r.sound && audio.isInitialized) playRound()
 }
 

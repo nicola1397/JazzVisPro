@@ -84,9 +84,9 @@ export const usePlaybackStore = defineStore('playback', () => {
   // Walking-bass style functions (return 4 note indices per bar; -1 = silence)
   function _bassNotes(rootIdx, ints, nextRoot) {
     const has = n => ints.includes(n)
-    const fifth = (rootIdx + (has(7) ? 7 : 6)) % 12
-    const third = (rootIdx + (has(4) ? 4 : 3)) % 12
-    const seventh = (rootIdx + (has(11) ? 11 : 10)) % 12
+    const fifth = (rootIdx + ([7, 6, 8].find(has) ?? 7)) % 12
+    const third = (rootIdx + ([4, 3, 5, 2].find(has) ?? 4)) % 12
+    const seventh = (rootIdx + ([11, 10, 9].find(has) ?? 0)) % 12
     const approachBelow = (nextRoot - 1 + 12) % 12
     switch (bassStyle.value) {
       case 'two_feel': return [rootIdx, -1, fifth, -1]

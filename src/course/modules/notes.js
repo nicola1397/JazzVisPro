@@ -169,8 +169,8 @@ export default {
           { tab: 'A', caption: T('A sulla 6ª corda (5° tasto) → A sulla 4ª corda (7° tasto).', 'A on the 6th string (5th fret) → A on the 4th string (7th fret).'),
             diagram: { from: 0, to: 9, focus: [5, 3], play: 'seq', toggle: false, dots: [plainDot(5, 5, { color: RED }), plainDot(3, 7, { color: RED })] } },
         ] },
-        P('Così, conoscendo le prime due corde, conosci anche la 4ª e la 3ª: ogni nota della 6ª si ritrova due corde sopra, due tasti avanti.',
-          'So, knowing the first two strings, you also know the 4th and the 3rd: every note of the 6th string reappears two strings up, two frets on.'),
+        P('Così, conoscendo la 6ª e la 5ª corda, conosci anche la 4ª e la 3ª: ogni nota della 6ª si ritrova due corde sopra (sulla 4ª), due tasti avanti, e ogni nota della 5ª sulla 3ª.',
+          'So, knowing the 6th and 5th strings, you also know the 4th and the 3rd: every note of the 6th string reappears on the 4th, two frets on, and every note of the 5th on the 3rd.'),
         { type: 'find', title: T('Trova l\'ottava', 'Find the octave'), rounds: 6, make: octaveTask([5, 4]) },
       ],
     },
@@ -244,8 +244,8 @@ export default {
             dots: positionsOf(keyPc(key), 0, 15).map(({ s, f }) => plainDot(s, f, { color: RED, label: pretty(key) })),
             caption: T(`Tutte le ${pretty(key)} fino al 15° tasto.`, `Every ${pretty(key)} up to the 15th fret.`),
           }) },
-        P('Queste posizioni non sono casuali: sono le fondamentali delle <strong>cinque forme CAGED</strong> che incontrerai nel modulo 3. Saperle trovare al volo è il primo passo per suonare un accordo o una scala ovunque.',
-          'These positions are not random: they are the roots of the <strong>five CAGED shapes</strong> you will meet in module 3. Finding them at once is the first step to play a chord or a scale anywhere.'),
+        P('Queste posizioni non sono casuali: sono le fondamentali delle <strong>cinque forme CAGED</strong> che incontrerai nel modulo sul sistema CAGED. Saperle trovare al volo è il primo passo per suonare un accordo o una scala ovunque.',
+          'These positions are not random: they are the roots of the <strong>five CAGED shapes</strong> you will meet in the CAGED module. Finding them at once is the first step to play a chord or a scale anywhere.'),
         { type: 'find', title: T('Tutte le posizioni', 'Every position'), rounds: 4,
           make: (i, prev) => {
             const pc = i < 2 ? nextNatural() : nextAny()
@@ -268,8 +268,8 @@ export default {
         P('L\'ultimo esercizio del modulo è quello che costruisce la mappa istantanea del manico: una nota, trovata su ogni corda, dalla 6ª alla 1ª. Dì ad alta voce il nome della nota mentre la clicchi o la suoni: collega il nome, la posizione e il suono.',
           'The last exercise of the module is the one that builds an instant map of the neck: one note, found on every string, from the 6th to the 1st. Say the note name aloud as you click or play it: it links the name, the position and the sound.'),
         { type: 'tip', label: T('Con la chitarra:', 'With the guitar:'),
-          it: 'attiva "Suona con la chitarra" e suona la nota sulle sei corde: l\'app riconosce l\'altezza e segna la posizione.',
-          en: 'turn on "Play with the guitar" and play the note on the six strings: the app recognises the pitch and marks the position.' },
+          it: 'attiva "Suona con la chitarra" e suona la nota: l\'app riconosce l\'altezza e segna tutte le posizioni con quell\'altezza (non può sapere quale corda hai usato).',
+          en: 'turn on "Play with the guitar" and play the note: the app recognises the pitch and marks every position with that pitch (it cannot tell which string you used).' },
         { type: 'find', title: T('Sei corde, una nota', 'Six strings, one note'), rounds: 6,
           make: (i, prev) => {
             const pc = i % 3 === 2 ? nextAccidental() : nextNatural()

@@ -71,7 +71,8 @@ function quality(rest) {
   if (rest.includes('mMaj') || rest.includes('mM'))         return 'mMaj7'
   if (rest.includes('maj7') || rest.includes('Maj7') || rest.includes('Δ')) return 'maj7'
   if (rest.includes('alt'))                                 return '7alt'
-  if (rest.match(/m(?!aj)/i) || rest.includes('min'))
+  if (/^(7|9|11|13)/.test(rest))                            return '7'
+  if (rest.startsWith('-') || rest.match(/m(?!aj)/i) || rest.includes('min'))
     return rest.includes('7') ? 'm7' : 'm'
   if (rest.includes('7')) return '7'
   return 'maj7'

@@ -229,8 +229,8 @@ export default {
       id: 'functions',
       title: T('Tonica, sottodominante, dominante', 'Tonic, subdominant, dominant'),
       blocks: [
-        P('Gli accordi della scala fanno tre lavori. La <strong>tonica</strong> (I, e anche iii e vi che le assomigliano) è riposo. La <strong>sottodominante</strong> (IV e ii) si allontana da casa. La <strong>dominante</strong> (V e vii°) crea tensione e vuole tornare alla tonica, perché contiene la sensibile e il tritono.',
-          'The chords of the scale do three jobs. The <strong>tonic</strong> (I, and iii and vi which resemble it) is rest. The <strong>subdominant</strong> (IV and ii) moves away from home. The <strong>dominant</strong> (V and vii°) creates tension and wants to go back to the tonic, because it holds the leading tone and the tritone.'),
+        P('Gli accordi della scala fanno tre lavori. La <strong>tonica</strong> (I, e anche iii e vi che le assomigliano) è riposo. La <strong>sottodominante</strong> (IV e ii) si allontana da casa. La <strong>dominante</strong> (V7 e vii°) crea tensione e vuole tornare alla tonica, perché contiene la sensibile e il tritono.',
+          'The chords of the scale do three jobs. The <strong>tonic</strong> (I, and iii and vi which resemble it) is rest. The <strong>subdominant</strong> (IV and ii) moves away from home. The <strong>dominant</strong> (V7 and vii°) creates tension and wants to go back to the tonic, because it holds the leading tone and the tritone.'),
         { type: 'table',
           head: T(['Funzione', 'Gradi', 'In C', 'Carattere'], ['Function', 'Degrees', 'In C', 'Character']),
           rows: T([

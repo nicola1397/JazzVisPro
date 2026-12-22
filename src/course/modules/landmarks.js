@@ -202,7 +202,7 @@ export default {
                 key: `photo:${pc}`,
                 prompt: T(`Memorizza tutte le <strong>${pretty(name)}</strong>, poi cliccale a memoria`, `Memorise every <strong>${pretty(name)}</strong>, then click them from memory`),
                 hint: T('Cerca le coppie d\'ottava.', 'Look for the octave pairs.'),
-                from: 0, to: 12, flash: Math.max(1500, 3600 - i * 400),
+                from: 0, to: 12, flash: Math.max(3000, 5000 - i * 400),
                 targets: positionsOf(pc, 0, 12).map(({ s, f }) => plainDot(s, f, { color: RED, label: pretty(name) })),
               }
             }
@@ -214,12 +214,12 @@ export default {
       id: 'review',
       title: T('Ripasso lampo', 'Flash review'),
       blocks: [
-        P('Tutto insieme e mescolato: note dei pallini, colonne, note da trovare, tasti qualsiasi. Mescolare gli argomenti è più faticoso che ripeterne uno solo, ma è proprio questo che fissa la memoria a lungo termine.',
-          'Everything together and mixed: marker notes, columns, notes to find, any fret. Mixing topics is harder than drilling one, but that is exactly what fixes long-term memory.'),
+        P('Tutto insieme e mescolato: note dei pallini, colonne, note da trovare, tasti qualsiasi. Mescolare gli argomenti è più faticoso che ripeterne uno solo, ma aiuta a fissare la memoria a lungo termine.',
+          'Everything together and mixed: marker notes, columns, notes to find, any fret. Mixing topics is harder than drilling one, but it helps fix things in long-term memory.'),
         { type: 'tip', label: T('La routine:', 'The routine:'),
           it: 'tre minuti al giorno di questo esercizio, finché l\'oro non diventa facile. Poi una volta a settimana per mantenerlo.',
           en: 'three minutes a day of this drill, until gold feels easy. Then once a week to keep it.' },
-        { type: 'speed', title: T('Il manico, tutto mescolato', 'The neck, all mixed'), count: 20, levels: [5, 3, 2], guitar: true,
+        { type: 'speed', title: T('Il manico, tutto mescolato', 'The neck, all mixed'), count: 20, levels: [6, 4, 2.5], guitar: true,
           make: mix([markerDrill, columnDrill(), findNoteDrill(), anyFretDrill]) },
         { type: 'practice', to: '/note-finder', it: 'Continua con: Trova la nota (prova la modalità Riferimento)', en: 'Go on with: Note Finder (try the Reference mode)' },
       ],

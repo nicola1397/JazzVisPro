@@ -39,7 +39,7 @@
                 <rect x="179" y="35" width="12" height="11" fill="#0c0b0a"/><text x="185" y="46" fill="var(--jd-amber)" font-size="10" font-family="monospace" text-anchor="middle">2</text>
                 <rect x="179" y="47" width="12" height="11" fill="#0c0b0a"/><text x="185" y="58" fill="var(--jd-amber)" font-size="10" font-family="monospace" text-anchor="middle">2</text>
                 <rect x="179" y="59" width="12" height="11" fill="#0c0b0a"/><text x="185" y="70" fill="var(--jd-amber)" font-size="10" font-family="monospace" text-anchor="middle">0</text>
-                <rect x="179" y="71" width="12" height="11" fill="#0c0b0a"/><text x="185" y="82" fill="var(--jd-amber)" font-size="10" font-family="monospace" text-anchor="middle">0</text>
+                <rect x="179" y="71" width="12" height="11" fill="#0c0b0a"/><text x="185" y="82" fill="rgba(255,255,255,0.6)" font-size="10" font-family="monospace" text-anchor="middle">x</text>
                 <text x="82" y="10" fill="rgba(255,255,255,0.4)" font-size="7" font-family="monospace" text-anchor="middle">{{ C[0].svg[0] }}</text>
                 <text x="200" y="10" fill="rgba(255,255,255,0.4)" font-size="7" font-family="monospace" text-anchor="middle">{{ C[0].svg[1] }}</text>
               </svg>
@@ -367,16 +367,13 @@
                 </g>
                 <line x1="18" y1="18" x2="18" y2="78" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
                 <line x1="250" y1="18" x2="250" y2="78" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-                <!-- 5h12T17p12p5 -->
-                <rect x="27" y="11" width="12" height="11" fill="#0c0b0a"/><text x="33" y="22" fill="var(--jd-amber)" font-size="10" font-family="monospace" text-anchor="middle">5</text>
-                <text x="45" y="22" fill="rgba(255,255,255,0.65)" font-size="9" font-family="monospace" text-anchor="middle">h</text>
-                <rect x="51" y="11" width="18" height="11" fill="#0c0b0a"/><text x="60" y="22" fill="var(--jd-amber)" font-size="10" font-family="monospace" text-anchor="middle">12</text>
-                <text x="78" y="22" fill="#e74c3c" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">T</text>
-                <rect x="85" y="11" width="18" height="11" fill="#0c0b0a"/><text x="94" y="22" fill="var(--jd-amber)" font-size="10" font-family="monospace" text-anchor="middle">17</text>
-                <text x="112" y="22" fill="rgba(255,255,255,0.65)" font-size="9" font-family="monospace" text-anchor="middle">p</text>
-                <rect x="118" y="11" width="18" height="11" fill="#0c0b0a"/><text x="127" y="22" fill="var(--jd-amber)" font-size="10" font-family="monospace" text-anchor="middle">12</text>
-                <text x="145" y="22" fill="rgba(255,255,255,0.65)" font-size="9" font-family="monospace" text-anchor="middle">p</text>
-                <rect x="151" y="11" width="12" height="11" fill="#0c0b0a"/><text x="157" y="22" fill="var(--jd-amber)" font-size="10" font-family="monospace" text-anchor="middle">5</text>
+                <!-- T12p5h8 -->
+                <text x="33" y="22" fill="#e74c3c" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">T</text>
+                <rect x="45" y="11" width="18" height="11" fill="#0c0b0a"/><text x="54" y="22" fill="var(--jd-amber)" font-size="10" font-family="monospace" text-anchor="middle">12</text>
+                <text x="73" y="22" fill="rgba(255,255,255,0.65)" font-size="9" font-family="monospace" text-anchor="middle">p</text>
+                <rect x="84" y="11" width="12" height="11" fill="#0c0b0a"/><text x="90" y="22" fill="var(--jd-amber)" font-size="10" font-family="monospace" text-anchor="middle">5</text>
+                <text x="109" y="22" fill="rgba(255,255,255,0.65)" font-size="9" font-family="monospace" text-anchor="middle">h</text>
+                <rect x="121" y="11" width="12" height="11" fill="#0c0b0a"/><text x="127" y="22" fill="var(--jd-amber)" font-size="10" font-family="monospace" text-anchor="middle">8</text>
                 <text x="78" y="90" fill="#e74c3c" font-size="8" font-family="monospace" text-anchor="middle">{{ C[10].svg[0] }}</text>
               </svg>
               <p class="tab-note">{{ C[10].note }}</p>

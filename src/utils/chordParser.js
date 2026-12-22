@@ -31,7 +31,7 @@ export const CHORD_INTERVALS = {
 }
 
 const CHORD_TO_SCALE = {
-  'maj7':'Ionio (Maj7)', 'maj9':'Ionio (Maj7)', 'maj7#11':'Lidio (Maj7#11)',
+  'maj7':'Ionio (Maj7)', 'maj9':'Ionio (Maj7)', 'maj7#11':'Lidio (Maj7#11)', 'maj#11':'Lidio (Maj7#11)', 'maj9#11':'Lidio (Maj7#11)',
   'maj':'Ionio (Maj7)', 'M':'Ionio (Maj7)',
   'm7':'Dorico (m7)', 'm9':'Dorico (m7)', 'm':'Minore Naturale (Aeolian)',
   'm7b5':'Locrio', 'ø':'Locrio', 'dim7':'Diminuita (T/S)', 'dim':'Diminuita (T/S)',
@@ -82,7 +82,7 @@ export function getChordScale(chordStr, nextChord = null, genre = 'jazz') {
 
   // Dominants with their alterations written in the symbol
   if (/7|9|13/.test(rest) && !/maj|m(?!aj)|dim|ø/.test(rest.replace(/b9|#9|b13|#11|b5|#5|alt/g, ''))) {
-    if (rest.includes('alt')) return 'Altered (7alt)'
+    if (rest.includes('alt') || rest.includes('#9') || (rest.includes('b9') && rest.includes('b13'))) return 'Altered (7alt)'
     if (rest.includes('b9')) return 'Diminuita (S/T)'
     if (rest.includes('#11')) return 'Lidio Dominante'
     if (rest.includes('b13') || rest.includes('#5')) return 'Misolidio b13'
@@ -123,7 +123,7 @@ export const PRESET_PROGRESSIONS = {
   '12-Bar Blues (Bb)': '| Bb7 | Eb7 | Bb7 | Bb7 | Eb7 | Eb7 | Bb7 | G7 | Cm7 | F7 | Bb7 | F7 |',
   'Turnaround (C)': '| Cmaj7 | Am7 | Dm7 | G7 |',
   'Rhythm Changes (Bb)': '| Bbmaj7 G7 | Cm7 F7 | Bbmaj7 G7 | Cm7 F7 | Fm7 Bb7 | Ebmaj7 Ab7 | Dm7 G7 | Cm7 F7 |',
-  "Autumn Leaves (style)": '| Cm7 F7 | Bbmaj7 | Ebmaj7 | Am7b5 D7 | Gm7 |',
+  "Autumn Leaves (style)": '| Cm7 | F7 | Bbmaj7 | Ebmaj7 | Am7b5 | D7 | Gm7 | Gm7 |',
 }
 
 // Minor keys are usually written with sharps for C#, F#, G# (fewer accidentals than Db, Gb, Ab minor)

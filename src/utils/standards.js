@@ -27,11 +27,11 @@ export const STANDARDS = [
   },
   {
     title: 'Wave', composer: 'Tom Jobim', key: 'D', style: 'Latin', bpm: 140, playback: 'Bossa',
-    chords: '| Dmaj7 | Bbdim7 | Am7 | D7 | Gmaj7 | Gm6 | F#7 | B7 | E7 | Bb7 | A7 | % |'
+    chords: '| Dmaj7 | Bbdim7 | Am7 | D7 | Gmaj7 | Gm6 | F#7 | B7 | E7 | Bb7 A7 | Dm7 G7 | Dm7 G7 |'
   },
   {
     title: 'Take The A Train', composer: 'Billy Strayhorn', key: 'C', style: 'Standard', bpm: 160, playback: 'Swing',
-    chords: '| Cmaj7 | % | D7alt | % | Dm7 | G7 | Cmaj7 | Dm7 G7 | Cmaj7 | % | D7alt | % | Dm7 | G7 | Cmaj7 | % | Fmaj7 | % | % | % | D7 | % | Dm7 | G7 | Cmaj7 | % | D7alt | % | Dm7 | G7 | Cmaj7 | Dm7 G7 |'
+    chords: '| Cmaj7 | % | D7#11 | % | Dm7 | G7 | Cmaj7 | Dm7 G7 | Cmaj7 | % | D7#11 | % | Dm7 | G7 | Cmaj7 | % | Fmaj7 | % | % | % | D7 | % | Dm7 | G7 | Cmaj7 | % | D7#11 | % | Dm7 | G7 | Cmaj7 | Dm7 G7 |'
   },
   {
     title: 'Giant Steps', composer: 'John Coltrane', key: 'B', style: 'Bebop', bpm: 240, playback: 'Swing',
@@ -51,7 +51,7 @@ export const STANDARDS = [
   { title: 'Minor ii-V-i', composer: 'Common', key: 'Dm', style: 'Bebop', bpm: 120, playback: 'Swing', chords: '| Em7b5 | A7alt | Dm7 | % |' },
   { title: 'Jazz Blues in F', composer: 'Common', key: 'F', style: 'Blues', bpm: 120, playback: 'Swing', chords: '| F7 | Bb7 | F7 | Cm7 F7 | Bb7 | Bdim7 | F7 | Am7b5 D7 | Gm7 | C7 | F7 D7 | Gm7 C7 |' },
   { title: 'Minor Blues in C', composer: 'Common', key: 'Cm', style: 'Blues', bpm: 120, playback: 'Swing', chords: '| Cm7 | Fm7 | Cm7 | % | Fm7 | % | Cm7 | % | Ab7 | G7alt | Cm7 | G7alt |' },
-  { title: 'Rhythm Changes (Bb)', composer: 'Gershwin', key: 'Bb', style: 'Bebop', bpm: 180, playback: 'Swing', chords: '| Bbmaj7 Gm7 | Cm7 F7 | Bbmaj7 Gm7 | Cm7 F7 | Fm7 Bb7 | Ebmaj7 Ab7 | Dm7 G7 | Cm7 F7 |' },
+  { title: 'Rhythm Changes (Bb)', composer: 'Gershwin', key: 'Bb', style: 'Bebop', bpm: 180, playback: 'Swing', chords: '| Bbmaj7 Gm7 | Cm7 F7 | Bbmaj7 Gm7 | Cm7 F7 | Fm7 Bb7 | Ebmaj7 Ab7 | Dm7 G7 | Cm7 F7 | Bbmaj7 Gm7 | Cm7 F7 | Bbmaj7 Gm7 | Cm7 F7 | Fm7 Bb7 | Ebmaj7 Ab7 | Dm7 G7 | Cm7 F7 | D7 | % | G7 | % | C7 | % | F7 | % | Bbmaj7 Gm7 | Cm7 F7 | Bbmaj7 Gm7 | Cm7 F7 | Fm7 Bb7 | Ebmaj7 Ab7 | Dm7 G7 | Cm7 F7 |' },
 ]
 
 // ── Reading a chart ────────────────────────────────────────────────────────────

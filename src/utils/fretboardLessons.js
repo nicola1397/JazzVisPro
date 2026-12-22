@@ -486,8 +486,8 @@ export const LESSONS = [
       { id: 'dots', type: 'explain',
         title: { it: 'I pallini sul manico', en: 'The dots on the neck' },
         text: {
-          it: 'I pallini ai tasti <strong>3, 5, 7, 9</strong> e il doppio pallino al <strong>12</strong> (poi di nuovo 15, 17, 19, 21 e 24) sono punti di riferimento: ti dicono dove sei senza contare i tasti uno a uno. La tua chitarra ha gli stessi, di solito anche sul bordo del manico.',
-          en: 'The dots at frets <strong>3, 5, 7, 9</strong> and the double dot at <strong>12</strong> (then again 15, 17, 19, 21 and 24) are landmarks: they tell you where you are without counting frets one by one. Your guitar has the same ones, usually on the edge of the neck too.',
+          it: 'I pallini ai tasti <strong>3, 5, 7, 9</strong> e il doppio pallino al <strong>12</strong> (poi di nuovo 15, 17, 19, 21 e 24) sono punti di riferimento: ti dicono dove sei senza contare i tasti uno a uno. La maggior parte delle chitarre elettriche e acustiche ha gli stessi, di solito anche sul bordo del manico (le classiche spesso no).',
+          en: 'The dots at frets <strong>3, 5, 7, 9</strong> and the double dot at <strong>12</strong> (then again 15, 17, 19, 21 and 24) are landmarks: they tell you where you are without counting frets one by one. Most electric and acoustic guitars have the same ones, usually on the edge of the neck too (classical guitars often don\'t).',
         },
         marks: [3, 5, 7, 9, 12].map(f => at(6, f, String(f))) },
       { id: 'dots-climb', type: 'mirror', guide: false,
@@ -864,8 +864,8 @@ export const LESSONS = [
           en: 'Each shape is recognised by the string of its main root. Above, the roots of C major in all five shapes, from left to right.',
         },
         list: {
-          it: [['C e A:', 'tonica sulla 5ª corda (nella forma C la suona l\'anulare, nella forma A l\'indice).'], ['G ed E:', 'tonica sulla 6ª corda (nella forma G la suona il mignolo o l\'anulare, nella forma E l\'indice).'], ['D:', 'tonica sulla 4ª corda.']],
-          en: [['C and A:', 'root on the 5th string (in the C shape the ring finger plays it, in the A shape the index).'], ['G and E:', 'root on the 6th string (in the G shape the little or ring finger plays it, in the E shape the index).'], ['D:', 'root on the 4th string.']],
+          it: [['C e A:', 'tonica sulla 5ª corda (nella forma C la suona l\'anulare nel Do aperto e il mignolo quando la forma è spostata; nella forma A l\'indice).'], ['G ed E:', 'tonica sulla 6ª corda (nella forma G la suona il mignolo o l\'anulare, nella forma E l\'indice).'], ['D:', 'tonica sulla 4ª corda.']],
+          en: [['C and A:', 'root on the 5th string (in the C shape the ring finger plays it in open C and the little finger when the shape is moved; in the A shape the index).'], ['G and E:', 'root on the 6th string (in the G shape the little or ring finger plays it, in the E shape the index).'], ['D:', 'root on the 4th string.']],
         },
         marks: [at(5, 3, 'C·A', ROOT_COLOR), at(6, 8, 'G·E', ROOT_COLOR), at(4, 10, 'D', ROOT_COLOR), at(5, 15, 'C', ROOT_COLOR)] },
       { id: 'shapes-c-a', type: 'mirror', guide: true,

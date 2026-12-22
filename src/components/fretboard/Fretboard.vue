@@ -36,7 +36,7 @@ import { computed, ref } from 'vue'
 import { useRoute }  from 'vue-router'
 import { useAppStore } from '../../stores/app.js'
 import { STRINGS, FRETS } from '../../utils/constants.js'
-import { INTERVAL_COLORS, getPitchClass, getAbsoluteNote } from '../../utils/theory.js'
+import { INTERVAL_COLORS, degreeShort, getPitchClass, getAbsoluteNote } from '../../utils/theory.js'
 import { fretboard, markStyle } from '../../composables/useFretboardMarks.js'
 import { useI18n } from '../../composables/useI18n.js'
 import { positionName } from '../../utils/fretRefs.js'
@@ -135,7 +135,7 @@ const boardState = computed(() => {
         isLegend,
         inScale,
         col: INTERVAL_COLORS[interval],
-        text: notation === 'interval' ? (INTERVAL_COLORS[interval]?.short || '') : (currentNotes[nIdx] || '')
+        text: notation === 'interval' ? degreeShort(interval, appStore.currentScale) : (currentNotes[nIdx] || '')
       }
     }
   }

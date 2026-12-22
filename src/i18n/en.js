@@ -523,7 +523,8 @@ export default {
   'cf.voicings':'Other fingerings of {0}','cf.load-voicing':'Click to put it on the neck','cf.yours':'Yours',
   'cf.loading':'Loading fingerings...','cf.no-voicings':'No voicings available.','cf.no-chord':'No chord found.',
   // Guided path: flash drills, memory and ear
-  'cr.speed':'Flash','cr.memory':'Memory','cr.memorize':'Memorise…','cr.peek':'Look again','cr.listen-again':'Listen again',
+  'cr.speed':'Flash','cr.flash-go':'Show the notes',
+  'cr.memory':'Memory','cr.memorize':'Memorise…','cr.peek':'Look again','cr.listen-again':'Listen again',
   'cr.medal-1':'Bronze','cr.medal-2':'Silver','cr.medal-3':'Gold','cr.level':'Level','cr.levels':'Levels','cr.locked':'pass the level before',
   'cr.speed-how':'{n} timed questions. You pass the level with at least {p}% right and an average time under the target. Wrong or slow answers come back soon after.',
   'cr.speed-start':'Go','cr.best':'Best','cr.next-level':'Next level',

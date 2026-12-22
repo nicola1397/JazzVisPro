@@ -265,7 +265,7 @@ const WORLD_PATTERNS = {
   rumba:   [0, 3, 7, 10, 12],
   samba:   [0, 4, 6, 10, 12, 14],
   baiao:   [0, 6, 8, 11, 14],
-  bossa:   [0, 3, 6, 10, 14],
+  bossa:   [0, 3, 6, 10, 13],
 }
 function applyWorldPreset(name) {
   const cells = WORLD_PATTERNS[name]

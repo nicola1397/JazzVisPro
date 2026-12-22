@@ -93,8 +93,8 @@ export default {
       id: 'final',
       title: T('L\'esame finale', 'The final exam'),
       blocks: [
-        P('Trenta domande da tutto il percorso. Se lo superi, alla fine del percorso sai:',
-          'Thirty questions from the whole path. If you pass it, at the end of the path you can:'),
+        P('Trenta domande a campione da tutto il percorso. Alla fine del percorso l\'obiettivo è saper dire questo:',
+          'Thirty questions sampled from the whole path. By the end of the path the goal is to know:'),
         { type: 'list',
           it: [
             ['Il manico:', 'il nome di ogni nota su ogni corda, partendo dai punti di riferimento, in pochi secondi.'],

@@ -201,7 +201,7 @@ const CHORD_TEMPLATES = [
   {name:'dim7',intervals:[0,3,6,9]},{name:'dim',intervals:[0,3,6]},{name:'aug',intervals:[0,4,8]},
   {name:'sus2',intervals:[0,2,7]},{name:'sus4',intervals:[0,5,7]},{name:'9',intervals:[0,4,7,10,2]},
   {name:'maj9',intervals:[0,4,7,11,2]},{name:'m9',intervals:[0,3,7,10,2]},{name:'13',intervals:[0,4,7,10,9]},
-  {name:'mMaj7',intervals:[0,3,7,11]},{name:'7alt',intervals:[0,4,6,10]},{name:'6',intervals:[0,4,7,9]},
+  {name:'mMaj7',intervals:[0,3,7,11]},{name:'7b5',intervals:[0,4,6,10]},{name:'6',intervals:[0,4,7,9]},
   {name:'m6',intervals:[0,3,7,9]},{name:'add9',intervals:[0,4,7,2]},
 ]
 

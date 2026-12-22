@@ -153,7 +153,7 @@ import { useGuitarInput } from '../composables/useGuitarInput.js'
 import { audioTimeToPerf } from '../composables/useBackingTrack.js'
 import { readStorage, writeStorage } from '../composables/useLocalStorage.js'
 import { getInputLatency, setInputLatency } from '../utils/latency.js'
-import { SCALES, INTERVAL_COLORS, getAbsoluteNote } from '../utils/theory.js'
+import { SCALES, INTERVAL_COLORS, degreeShort, getAbsoluteNote } from '../utils/theory.js'
 import { stringName, zoneName, inZone, positionsOfMidi, pickOne, allPositions } from '../utils/fretRefs.js'
 import { useFretboardPick, setMark, clearMarks } from '../composables/useFretboardMarks.js'
 import GuitarInputPanel  from '../components/shared/GuitarInputPanel.vue'
@@ -196,7 +196,10 @@ let subMs = 0
 let timer = null, endTimer = null, nextBeatTime = 0, beatsScheduled = 0, totalBeats = 0
 let calibrating = false, calibBeats = [], calibNotes = []
 
-const tolerance = computed(() => Math.round(Math.min(60, subMs * 0.3) || 60))
+// never tighter than what the detection can measure
+const tolerance = computed(() => Math.round(Math.max(30, Math.min(60, subMs * 0.3 || 60))))
+// at most about 13 notes a second
+const maxBpm = sub => (sub === 4 ? 200 : sub === 3 ? 240 : 300)
 const chartRange = computed(() => Math.max(100, Math.min(250, Math.ceil(Math.max(...timing.value.map(p => Math.abs(p.delta)), 0) / 50) * 50)))
 // x in % of the width, y in px from the top (late notes above the line)
 const xOf = i => timing.value.length < 2 ? 50 : 2 + (i * 96) / (timing.value.length - 1)
@@ -252,7 +255,7 @@ function buildSequence() {
   const all = settings.direction === 'updown' ? [...up, ...up.slice(0, -1).reverse()] : up
   return all.map(iv => {
     const pc = (rootPc.value + iv) % 12
-    return { pc, iv, label: INTERVAL_COLORS[iv % 12].short, name: appStore.currentNotes[pc], state: '', delta: null, ideal: 0 }
+    return { pc, iv, label: degreeShort(iv % 12, ivs), name: appStore.currentNotes[pc], state: '', delta: null, ideal: 0 }
   })
 }
 
@@ -319,6 +322,7 @@ async function run() {
   position.value = settings.reference ? choosePosition() : null
   step.value = 0; wrongNotes = 0
   timing.value = []; summaryText.value = ''
+  settings.bpm = Math.min(settings.bpm, maxBpm(settings.sub))
   subMs = 60000 / settings.bpm / settings.sub
   running.value = true
   statusText.value = t('sc.go')
@@ -395,8 +399,9 @@ function finish() {
   practice.record('scale-tempo', settings.scale, clean)
   if (clean) {
     cleanRuns.value++
-    if (settings.speedUp && settings.bpm < settings.targetBpm) {
-      settings.bpm = Math.min(settings.targetBpm, settings.bpm + settings.step)
+    const top = Math.min(settings.targetBpm, maxBpm(settings.sub))
+    if (settings.speedUp && settings.bpm < top) {
+      settings.bpm = Math.min(top, settings.bpm + settings.step)
       statusText.value = t('sc.clean-faster').replace('{0}', settings.bpm)
     } else statusText.value = t('sc.clean')
   } else {

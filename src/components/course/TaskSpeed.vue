@@ -277,7 +277,10 @@ const clickDots = computed(() => {
   return [...map.values()]
 })
 
-function onPick({ s, f }) {
+function onPick({ s: row, f }) {
+  // a single asked string: any row of the fret column counts (string rows are small on phones)
+  const focus = round.value?.click?.focus
+  const s = focus?.length === 1 ? focus[0] : row
   if (answered.value || listening.value) return
   const ok = clickKeys.value.has(`${s}-${f}`)
   clicked.value = { s, f, ok }

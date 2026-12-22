@@ -342,6 +342,13 @@ function stringSets(voicing) {
   return sets
 }
 
+// Wider frets near the nut: below the 5th fret a hand does not reach more than four frets.
+function tooWide(fretted) {
+  if (!fretted.length) return false
+  const low = Math.min(...fretted)
+  return Math.max(...fretted) - low > (low < 5 ? Math.min(4, cfg.maxStretch) : cfg.maxStretch)
+}
+
 function voicingShapes(midis, voicing) {
   const tuning = appStore.currentTuning
   const shapes = []
@@ -349,7 +356,7 @@ function voicingShapes(midis, voicing) {
     const frets = strings.map((str, i) => midis[i] - getAbsoluteNote(tuning, str, 0))
     if (frets.some(f => f < 0 || f > FRETS)) continue
     const fretted = frets.filter(f => f > 0)
-    if (fretted.length && Math.max(...fretted) - Math.min(...fretted) > cfg.maxStretch) continue
+    if (tooWide(fretted)) continue
     shapes.push(strings.map((str, i) => ({ s: str, f: frets[i] })))
   }
   return shapes
@@ -362,7 +369,7 @@ function shapeOnSet(midis, strings) {
   const frets = strings.map((str, i) => midis[i] - getAbsoluteNote(tuning, str, 0))
   if (frets.some(f => f < 0 || f > FRETS)) return null
   const fretted = frets.filter(f => f > 0)
-  if (fretted.length && Math.max(...fretted) - Math.min(...fretted) > cfg.maxStretch) return null
+  if (tooWide(fretted)) return null
   return strings.map((str, i) => ({ s: str, f: frets[i] }))
 }
 

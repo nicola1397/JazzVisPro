@@ -95,7 +95,7 @@ const SUGGESTIONS = {
   'mMaj7':   [{ scale:'Minore Melodica',          tension:2, it:'La scala madre del mMaj7.',                         en:'The parent scale of mMaj7.' },
               { scale:'Minore Armonica',           tension:2, it:'Alternativa con suono orientale.',                  en:'Alternative with Eastern sound.' }],
   'maj7#11': [{ scale:'Lidio (Maj7#11)',          tension:2, it:'Perfetto per Maj7#11.',                             en:'Perfect for Maj7#11.' },
-              { scale:'Ionio (Maj7)',              tension:1, it:'Più stabile, senza #11.',                           en:'More stable, without #11.' }],
+              { scale:'Maggiore Pentatonica',      tension:1, it:'5 note sicure: 1 9 3 5 13, senza la 4.',            en:'5 safe notes: 1 9 3 5 13, no 4th.' }],
 }
 
 // The store may hold a flat name (Bb from the Grade Learner): show it as the sharp in the list

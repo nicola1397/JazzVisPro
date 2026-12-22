@@ -57,6 +57,7 @@ export function intervalSpeedDrill() {
       const f = 1 + Math.floor(Math.random() * 10)
       const f2 = fretFor(s, f, s2, semi)
       if (f2 < 0 || f2 > 15) continue
+      if (s2 !== s && Math.abs(f2 - f) > 4) continue
       return {
         key: `iv-speed:${semi}`,
         prompt: T('Che intervallo c\'è sopra la fondamentale (R)?', 'What interval is there above the root (R)?'),
@@ -114,8 +115,8 @@ export default {
             ['11', 'major seventh', '7', 'maj7 chord'],
             ['12', 'octave', 'R', 'the same note, higher'],
           ]) },
-        P('I colori sono quelli dell\'Explorer: rosso la fondamentale (R), arancio la terza, grigio la quinta, verde la settima. Nei prossimi passi i pallini mostrano il <strong>grado</strong>, non il nome della nota: è il modo di pensare che serve per improvvisare.',
-          'The colours are the Explorer ones: red for the root (R), orange for the third, grey for the fifth, green for the seventh. In the next steps the dots show the <strong>degree</strong>, not the note name: it is the way of thinking you need to improvise.'),
+        P('I colori sono quelli dell\'Explorer: rosso la fondamentale (R), arancio la terza maggiore (gialla la minore), grigio la quinta, verde la settima. Nei prossimi passi i pallini mostrano il <strong>grado</strong>, non il nome della nota: è il modo di pensare che serve per improvvisare.',
+          'The colours are the Explorer ones: red for the root (R), orange for the major third (yellow for the minor one), grey for the fifth, green for the seventh. In the next steps the dots show the <strong>degree</strong>, not the note name: it is the way of thinking you need to improvise.'),
       ],
     },
 
@@ -196,7 +197,7 @@ export default {
             return { from: Math.max(0, p - 2), to: p + 4, dots,
               caption: T(`Tutti gli intervalli attorno a ${pretty(key)} (6ª corda, ${p}° tasto).`, `Every interval around ${pretty(key)} (6th string, fret ${p}).`) }
           } },
-        P('Non serve memorizzarla tutta in una volta. Parti dalle note dell\'accordo (R, 3 o b3, 5, 7 o b7): sono quelle che userai di più. Le altre sono le note "di passaggio" tra un\'una e l\'altra.',
+        P('Non serve memorizzarla tutta in una volta. Parti dalle note dell\'accordo (R, 3 o b3, 5, 7 o b7): sono quelle che userai di più. Le altre sono le note "di passaggio" tra l\'una e l\'altra.',
           'There is no need to memorise it all at once. Start from the chord tones (R, 3 or b3, 5, 7 or b7): they are the ones you will use the most. The others are the "passing" notes between them.'),
         { type: 'find', title: T('Trova l\'intervallo nella zona', 'Find the interval in the area'), rounds: 8,
           make: (i, prev) => {
@@ -254,7 +255,7 @@ export default {
       blocks: [
         P('Ora a tempo, con tutti gli intervalli dalla seconda minore all\'ottava, sulla stessa corda, sulla corda vicina e due corde sopra. L\'obiettivo è riconoscere la forma prima di contare i tasti.',
           'Now against the clock, with every interval from the minor second to the octave, on the same string, the next string and two strings up. The goal is to recognise the shape before counting frets.'),
-        { type: 'speed', title: T('Che intervallo è?', 'Which interval is it?'), count: 15, levels: [5, 3, 2], make: intervalSpeedDrill() },
+        { type: 'speed', title: T('Che intervallo è?', 'Which interval is it?'), count: 15, levels: [7, 4.5, 3], make: intervalSpeedDrill() },
         { type: 'practice', to: '/interval-learner', it: 'Continua con: Trova l\'intervallo', en: 'Go on with: Interval Finder' },
         { type: 'practice', to: '/interval-ear-training', it: 'Allena l\'orecchio: Intervalli a orecchio', en: 'Train your ear: Interval ear training' },
       ],

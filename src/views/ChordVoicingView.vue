@@ -133,7 +133,7 @@ const { load, loaded, getVoicings } = useChordLibrary()
 
 const CHORD_DATA = {
   'maj7': { intervals: [0, 4, 7, 11], scale: 'Ionio (Maj7)', desc_it: 'Stabile e luminoso. Su: Imaj7, IVmaj7.', desc_en: 'Stable, bright. Over: Imaj7, IVmaj7.' },
-  'm7': { intervals: [0, 3, 7, 10], scale: 'Dorico (m7)', desc_it: 'Caldo jazz. Su: iim7, vim7.', desc_en: 'Warm jazz. Over: iim7, vim7.' },
+  'm7': { intervals: [0, 3, 7, 10], scale: 'Dorico (m7)', desc_it: 'Caldo jazz. Su: iim7 e im7 modale (sul vim7 diatonico: minore naturale).', desc_en: 'Warm jazz. Over: iim7 and modal im7 (on the diatonic vim7: natural minor).' },
   '7': { intervals: [0, 4, 7, 10], scale: 'Misolidio (7)', desc_it: 'Tensione, vuole risolvere. Su: V7.', desc_en: 'Tension, wants to resolve. Over: V7.' },
   '7alt': { intervals: [0, 4, 10, 3, 8], scale: 'Altered (7alt)', desc_it: 'Massima tensione alterata. Su: V7alt.', desc_en: 'Max altered tension. Over: V7alt.' },
   'm7b5': { intervals: [0, 3, 6, 10], scale: 'Locrio', desc_it: 'Scuro. Su: iim7b5 nel minore.', desc_en: 'Dark. Over: iim7b5 in minor.' },

@@ -34,7 +34,7 @@ function withBackground(bg, dots) {
 // The five positions of the major scale of a key, up the neck.
 function scaleFrames(key) {
   const bg = scaleBackground(key, MAJOR, 0, 16)
-  return shapesUpTheNeck(key, TRIAD.major, 15).map(x => {
+  return shapesUpTheNeck(key, TRIAD.major, 15).filter(x => !(x.p === 0 && (x.shape === 'A' || x.shape === 'E'))).map(x => {
     const sc = cagedScale(key, x.shape, MAJOR, x.p)
     return {
       tab: `${x.shape} · ${x.p}`,
@@ -328,7 +328,7 @@ export default {
             const targets = []
             for (const min of [0, 12]) {
               const g = cagedGrip(key, shape, 'major', min)
-              if (g.p > 12) continue
+              if (g.p > 15) continue
               targets.push(...g.dots.filter(d => d.s === rs && d.semi === 0 && d.f <= 15))
             }
             const seen = new Set()
