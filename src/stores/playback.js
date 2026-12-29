@@ -7,7 +7,7 @@ import { NO_CHORD, chordInfo, parseForm, splitBeats } from '../utils/standards.j
 import { barsOfSteps, countIn, meterInfo, phrasesOf, planBar, sequencer, swingAt, unitSeconds, beatSeconds, velGain } from '../utils/groove.js'
 import { audioTimeToPerf } from '../composables/useBackingTrack.js'
 import { parseChord, getChordIntervals, PRESET_PROGRESSIONS } from '../utils/chordParser.js'
-import { chordScales, compVoicing, detectKey } from '../utils/harmony.js'
+import { chordScales, compVoicing, detectKey, guideMove } from '../utils/harmony.js'
 import { KEY_CYCLES, chordMover, cycleKey, keyAt, keyText, noteMover, parseKey } from '../utils/transpose.js'
 import { readStorage, writeStorage } from '../composables/useLocalStorage.js'
 
@@ -464,7 +464,7 @@ export const usePlaybackStore = defineStore('playback', () => {
   // ── Voice leading ─────────────────────────────────────────────────
   const voiceLeadingData = computed(() => {
     if (steps.value.length < 2) return []
-    return shownSteps.value.map(step => {
+    const rows = shownSteps.value.filter(s => s.chordName !== NO_CHORD).map(step => {
       const ri = getNoteIdx(step.root)
       const ints = getChordIntervals(step.chordName || step.root)
       const steps   = chordToneSteps(ints)
@@ -479,6 +479,10 @@ export const usePlaybackStore = defineStore('playback', () => {
         thirdAbs: absNote(third), seventhAbs: absNote(seventh),
         thirdNote: noteName(third, 2), seventhNote: noteName(seventh, sevIdx >= 0 ? steps[sevIdx] : 6),
       }
+    })
+    return rows.map((row, i) => {
+      const before = i ? [rows[i - 1].thirdAbs, rows[i - 1].seventhAbs] : []
+      return { ...row, thirdMove: guideMove(row.thirdAbs, before), seventhMove: guideMove(row.seventhAbs, before) }
     })
   })
 

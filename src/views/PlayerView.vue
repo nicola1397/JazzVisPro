@@ -343,11 +343,9 @@
             <tr v-for="(d, i) in pb.voiceLeadingData" :key="i">
               <td class="vl-chord">{{ d.chord }}</td>
               <td class="vl-note">{{ d.thirdNote }}</td>
-              <td><span class="vl-delta" :class="deltaClass(d.thirdAbs, pb.voiceLeadingData[i - 1]?.thirdAbs)">{{
-                deltaStr(d.thirdAbs, pb.voiceLeadingData[i - 1]?.thirdAbs) }}</span></td>
+              <td><span class="vl-delta" :class="deltaClass(d.thirdMove)">{{ deltaStr(d.thirdMove) }}</span></td>
               <td class="vl-note">{{ d.seventhNote }}</td>
-              <td><span class="vl-delta" :class="deltaClass(d.seventhAbs, pb.voiceLeadingData[i - 1]?.seventhAbs)">{{
-                deltaStr(d.seventhAbs, pb.voiceLeadingData[i - 1]?.seventhAbs) }}</span></td>
+              <td><span class="vl-delta" :class="deltaClass(d.seventhMove)">{{ deltaStr(d.seventhMove) }}</span></td>
             </tr>
           </tbody>
         </table>
@@ -418,17 +416,12 @@ const DRUM_LABELS = computed(() => ({
 const bassStyleLabel = computed(() => BASS_LABELS.value[pb.bassStyle] || pb.bassStyle)
 const drumStyleLabel = computed(() => DRUM_LABELS.value[pb.drumStyle] || pb.drumStyle)
 
-function deltaStr(curr, prev) {
-  if (curr == null || prev == null) return '–'
-  const raw = (curr - prev + 12) % 12
-  const d = raw > 6 ? raw - 12 : raw
+function deltaStr(d) {
+  if (d == null) return '–'
   return d > 0 ? `+${d}` : `${d}`
 }
-function deltaClass(curr, prev) {
-  if (curr == null || prev == null) return 'vl-static'
-  const raw = (curr - prev + 12) % 12
-  const d = raw > 6 ? raw - 12 : raw
-  return d === 0 ? 'vl-static' : Math.abs(d) <= 2 ? 'vl-smooth' : 'vl-leap'
+function deltaClass(d) {
+  return !d ? 'vl-static' : Math.abs(d) <= 2 ? 'vl-smooth' : 'vl-leap'
 }
 
 function exportProgression() {

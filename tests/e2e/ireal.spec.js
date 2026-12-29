@@ -59,3 +59,14 @@ test('Over the Changes plays a tune with a no-chord bar to the end', async ({ pa
   await expect(page.locator('.jd-score-val')).toHaveText('0 / 4')                // the N.C. bar is not judged
   expect(errors).toEqual([])
 })
+
+test('the voice leading table follows the guide tones, over a bar without chord too', async ({ page }) => {
+  const errors = collectErrors(page)
+  await importTunes(page)
+  await page.locator('.rb-standard-card', { hasText: 'Stops' }).locator('.rb-load-btn').click()
+  const rows = page.locator('.vl-table tbody tr')
+  await expect(rows).toHaveCount(4)
+  const cells = await rows.evaluateAll(l => l.map(r => [...r.cells].map(c => c.textContent.trim()).join(' ')))
+  expect(cells).toEqual(['C6 E – A –', 'Dm7 F +1 C +3', 'G7 B -1 F 0', 'C6 E -1 A -2'])
+  expect(errors).toEqual([])
+})

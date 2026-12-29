@@ -308,3 +308,11 @@ export function compVoicing(info, symbol, prev = null, { scale = null, withRoot 
   best = best || [...new Set(must.map(i => at(i)[0]))].sort((a, b) => a - b)
   return withRoot ? [40 + mod12((info.bassPc ?? info.rootPc) - 40), ...best] : best
 }
+
+// How far a guide tone moves, in semitones: from the nearest guide tone (3rd or 7th) of the chord before,
+// since the 7th of a chord falls on the 3rd of the next one (C of Dm7 -> B of G7). Null when there is none.
+export function guideMove(pc, before = []) {
+  if (pc == null) return null
+  const moves = before.filter(p => p != null).map(p => { const up = mod12(pc - p); return up > 6 ? up - 12 : up })
+  return moves.length ? moves.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a)) : null
+}

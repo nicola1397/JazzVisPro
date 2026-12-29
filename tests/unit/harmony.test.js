@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { SCALES } from '../../src/utils/theory.js'
 import { chordScaleInfo, chordShape, getChordScale } from '../../src/utils/chordParser.js'
 import { STANDARDS, chordInfo, parseForm } from '../../src/utils/standards.js'
-import { analyseChords, chordScales, compVoicing, detectKey } from '../../src/utils/harmony.js'
+import { analyseChords, chordScales, compVoicing, detectKey, guideMove } from '../../src/utils/harmony.js'
 
 const list = text => parseForm(text).flatMap(b => b.chords)
 const tune = title => list(STANDARDS.find(s => s.title === title).chords)
@@ -163,5 +163,21 @@ describe('voicings of the accompaniment', () => {
     expect(compVoicing(null, 'N.C.', null)).toEqual([])
     const info = { rootPc: 0, bassPc: 0, group: 'min', tones: [0, 3, 7, 10].map(iv => ({ iv })) }
     expect(compVoicing(info, '', null).map(mod12)).toEqual(expect.arrayContaining([3, 10]))
+  })
+})
+
+describe('guide tone movement', () => {
+  it('measures from the nearest guide tone of the chord before', () => {
+    const Dm7 = [5, 0], G7 = [11, 5]
+    expect(guideMove(11, Dm7)).toBe(-1)     // C -> B
+    expect(guideMove(5, Dm7)).toBe(0)       // F stays
+    expect(guideMove(4, G7)).toBe(-1)       // F -> E
+    expect(guideMove(11, G7)).toBe(0)       // B stays
+    expect(guideMove(0, [11, null])).toBe(1)
+  })
+  it('has nothing to say without a note or a chord before', () => {
+    expect(guideMove(null, [5, 0])).toBe(null)
+    expect(guideMove(5)).toBe(null)
+    expect(guideMove(5, [null, null])).toBe(null)
   })
 })
