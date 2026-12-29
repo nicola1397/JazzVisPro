@@ -126,7 +126,7 @@ function chainFrames(key, quality = 'major') {
       caption: T(`<strong>Forma di ${x.shape}</strong>, tasti ${x.lo}–${x.hi}: ${SHAPE_TEXT[x.shape].it}.`,
         `<strong>${x.shape} shape</strong>, frets ${x.lo}–${x.hi}: ${SHAPE_TEXT[x.shape].en}.`),
       diagram: {
-        from: 0, to: 15, labels: 'degree', play: 'updown',
+        from: 0, to: 16, labels: 'degree', play: 'updown',
         dots: [...all.filter(d => !own.has(`${d.s}-${d.f}`)), ...coloured(x.arp.dots)],
         boxes: [{ from: x.lo, to: x.hi, label: x.shape }],
       },
@@ -200,12 +200,12 @@ export default {
         { type: 'list',
           it: [
             ['Fondamentali (R):', '5ª corda sotto l\'indice e 3ª corda, due tasti più avanti.'],
-            ['Terza (3):', 'sulla 2ª corda, due tasti dopo il barré: è la nota più acuta della forma che dice "maggiore".'],
+            ['Terza (3):', 'sulla 2ª corda, due tasti dopo il barré: è l\'unica terza della forma, la nota che dice "maggiore".'],
             ['Quinte (5):', 'sulla 4ª corda e sulla 1ª (barré).'],
           ],
           en: [
             ['Roots (R):', '5th string under the index and 3rd string, two frets further.'],
-            ['Third (3):', 'on the 2nd string, two frets after the barre: the highest note of the shape that says "major".'],
+            ['Third (3):', 'on the 2nd string, two frets after the barre: the only third of the shape, the note that says "major".'],
             ['Fifths (5):', 'on the 4th and 1st strings (barre).'],
           ] },
         { type: 'find', title: T('Costruisci la forma di A', 'Build the A shape'), rounds: 4, make: buildShapeTask(['A']) },
@@ -359,7 +359,7 @@ export default {
           const b3Strings = new Set(minor.dots.filter(d => d.semi === 3).map(d => d.s))
           const major3 = cagedGrip(key, shape, 'major', 1).dots
             .filter(d => d.semi === 4 && b3Strings.has(d.s))
-            .map(d => ({ ...d, hollow: true, color: colorOf(4), noPlay: true }))
+            .map(d => ({ ...d, hollow: true, color: colorOf(4), noPlay: true, finger: undefined }))
           return {
             tab: `${shape}m`,
             caption: T(`${pretty(key)}m con la forma di ${shape} minore${shape === 'G' ? ', sulle quattro corde gravi' : shape === 'C' ? ', sulle quattro corde centrali' : ''}. Il cerchio vuoto è dove stava la terza maggiore.`,

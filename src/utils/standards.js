@@ -27,7 +27,7 @@ export const STANDARDS = [
   },
   {
     title: 'Wave', composer: 'Tom Jobim', key: 'D', style: 'Latin', bpm: 140, playback: 'Bossa',
-    chords: '| Dmaj7 | Bbdim7 | Am7 | D7 | Gmaj7 | Gm6 | F#7 | B7 | E7 | Bb7 A7 | Dm7 G7 | Dm7 G7 |'
+    chords: '| Dmaj7 | Bbdim7 | Am7 | D7 | Gmaj7 | Gm6 | F#7 | B7 | E7 | Bb7 A7 | Dm7 G7 | Dm7 G7 | Dmaj7 | Bbdim7 | Am7 | D7 | Gmaj7 | Gm6 | F#7 | B7 | E7 | Bb7 A7 | Dm7 G7 | Dm7 G7 | Gm7 | C7 | Fmaj7 | % | Fm7 | Bb7 | Ebmaj7 | A7alt | Dmaj7 | Bbdim7 | Am7 | D7 | Gmaj7 | Gm6 | F#7 | B7 | E7 | Bb7 A7 | Dm7 G7 | Dm7 G7 |'
   },
   {
     title: 'Take The A Train', composer: 'Billy Strayhorn', key: 'C', style: 'Standard', bpm: 160, playback: 'Swing',
@@ -56,25 +56,78 @@ export const STANDARDS = [
 
 // ── Reading a chart ────────────────────────────────────────────────────────────
 
-// '| Dm7 | G7 | Cmaj7 | % |' -> [['Dm7'], ['G7'], ['Cmaj7'], ['Cmaj7']]
-export function parseChart(text) {
+// Text of a chart: | bar lines, % the bar before again, / one more beat of the same chord,
+// [A] a section, [3/4] the meter from here on, N.C. no chord. Without /, the chords of a bar
+// share it the usual way (4/4: 4, 2 + 2, 2 + 1 + 1; 3/4: 2 + 1; 5/4: 3 + 2; 6/8: 3 + 3).
+export const NO_CHORD = 'N.C.'
+const METER = /^\[(\d{1,2}\/(?:2|4|8|16))\]$/
+
+// Beats of n chords in a bar, in units of the meter's lower number.
+const SPLITS = { '5/4:3': [2, 1, 2], '7/4:3': [2, 2, 3], '7/8:3': [2, 2, 3], '5/8:3': [2, 1, 2] }   // on the groups of the bar
+export function splitBeats(n, meter = '4/4') {
+  if (SPLITS[`${meter}:${n}`]) return [...SPLITS[`${meter}:${n}`]]
+  const [top, den] = meter.split('/').map(Number)
+  const unit = den === 2 ? 0.5 : den >= 8 && top % 3 === 0 && n <= top / 3 ? 3 : 1    // 6/8, 9/8, 12/8 go by threes; in 2/2 a chord may last a quarter
+  const slots = top / unit
+  if (n > slots) return Array(n).fill(top / n)
+  const base = Math.floor(slots / n)
+  return Array.from({ length: n }, (_, i) => (base + (i < slots - base * n ? 1 : 0)) * unit)
+}
+
+// '| Dm7 / / G7 | Cmaj7 | % |' -> [{ meter: '4/4', section: '', chords: [{ symbol: 'Dm7', beats: 3 }, ...] }, ...]
+export function parseForm(text) {
   const bars = []
-  for (const measure of text.split('|').map(m => m.trim()).filter(Boolean)) {
+  let meter = '4/4', section = ''
+  for (const measure of (text || '').split('|')) {
     const chords = []
-    for (const token of measure.split(/\s+/)) {
-      const c = token.replace(/[()]/g, '')
-      if (c === '%') { if (bars.length) chords.push(...bars[bars.length - 1]) }
-      else if (parseChord(c) && getNoteIdx(parseChord(c).root) !== -1) chords.push(c)
+    let repeat = false, slashes = false
+    for (const token of measure.replace(/\[[^\]]*\]/g, ' $& ').trim().split(/\s+/)) {
+      const mark = token.match(/^\[(.*)\]$/)
+      if (mark) { if (METER.test(token)) meter = mark[1]; else section = mark[1]; continue }
+      const c = token.replace(/^\((.*)\)$/, '$1')
+      if (c === '%' || c === '•/•') repeat = true
+      else if (c === '/') { if (chords.length) { chords[chords.length - 1].beats++; slashes = true } }
+      else if (/^(N\.?C\.?|NC)$/i.test(c)) chords.push({ symbol: NO_CHORD, beats: 1 })
+      else if (parseChord(c) && getNoteIdx(parseChord(c).root) !== -1) chords.push({ symbol: c, beats: 1 })
     }
-    if (chords.length) bars.push(chords)
+    const last = bars[bars.length - 1]
+    if (!chords.length && !(repeat && last)) continue
+    if (!chords.length) bars.push({ meter, section, chords: last.meter === meter ? last.chords : fit(last.chords, meter) })
+    else bars.push({ meter, section, chords: slashes ? chords : fit(chords, meter) })
+    section = ''
+  }
+  // slashes that do not fill the bar: the last chord takes what is left
+  for (const b of bars) {
+    const top = +b.meter.split('/')[0], sum = b.chords.reduce((a, c) => a + c.beats, 0)
+    if (Math.abs(sum - top) < 0.001) continue
+    const lastBeats = b.chords[b.chords.length - 1].beats + top - sum
+    if (lastBeats > 0) b.chords = b.chords.map((c, i) => (i === b.chords.length - 1 ? { ...c, beats: lastBeats } : c))
+    else b.chords = fit(b.chords, b.meter)
   }
   return bars
 }
+function fit(chords, meter) {
+  const beats = splitBeats(chords.length, meter)
+  return chords.map((c, i) => ({ symbol: c.symbol, beats: beats[i] }))
+}
 
-// Beats of each chord in a 4/4 bar: one chord 4, two chords 2 + 2...
-export function beatsOf(barLength) {
-  const base = Math.floor(4 / barLength)
-  return Array.from({ length: barLength }, (_, i) => base + (i < 4 - base * barLength ? 1 : 0))
+export function formToText(form) {
+  let meter = '4/4', before = ''
+  const bars = form.map(b => {
+    const usual = splitBeats(b.chords.length, b.meter)
+    const plain = b.chords.every((c, i) => Math.abs(c.beats - usual[i]) < 0.001)
+    const body = b.chords.map(c => c.symbol + (plain ? '' : ' /'.repeat(Math.max(0, Math.round(c.beats) - 1)))).join(' ')
+    const marks = (b.section ? `[${b.section}] ` : '') + (b.meter !== meter ? `[${b.meter}] ` : '')
+    const same = body === before && b.meter === meter
+    meter = b.meter; before = body
+    return marks + (same ? '%' : body)
+  })
+  return `| ${bars.join(' | ')} |`
+}
+
+// Only the chord names: [['Dm7'], ['G7'], ...]
+export function parseChart(text) {
+  return parseForm(text).map(b => b.chords.map(c => c.symbol))
 }
 
 // ── What each note means over a chord ──────────────────────────────────────────
@@ -93,13 +146,14 @@ const TENSIONS = {
 }
 const TENSION_LABELS = { 1: 'b9', 2: '9', 3: '#9', 5: '11', 6: '#11', 8: 'b13', 9: '13', 10: '7', 11: 'maj7' }
 
-// { rootPc, group, tones: [{ iv, pc, label }], guide: [pc of 3rd (4th if sus), pc of 7th (5th if none)] }
+// { rootPc, bassPc, group, tones: [{ iv, pc, label }], guide: [pc of 3rd (4th if sus), pc of 7th (5th if none)] }
 export function chordInfo(symbol) {
   const clean = symbol.replace(/[()]/g, '')
   const p = parseChord(clean)
   if (!p) return null
   const rootPc = getNoteIdx(p.root)
-  const rest = p.rest.trim()
+  const bassPc = p.bass ? getNoteIdx(p.bass) : rootPc
+  const rest = p.quality
   let ivs = getChordIntervals(clean)
   if (/7sus/.test(rest)) ivs = [0, 5, 7, 10]
   const has = n => ivs.includes(n)
@@ -110,7 +164,7 @@ export function chordInfo(symbol) {
   const seventh = [11, 10].find(has) ?? ((dim7 || sixth) && has(9) ? 9 : undefined)
   const group = /alt/.test(rest) ? 'alt'
     : dim7 || /dim/.test(rest) ? 'dim'
-    : /m7b5|ø/.test(rest) ? 'half'
+    : /m\d*b5|ø/.test(rest) ? 'half'
     : fifth === 8 && seventh === undefined ? 'aug'
     : third === 5 || third === 2 ? 'sus'
     : third === 3 ? 'min'
@@ -120,7 +174,7 @@ export function chordInfo(symbol) {
     : iv === 3 && third === 3 ? 'b3' : iv === 5 && third === 5 ? '4' : iv === 2 && third === 2 ? '2' : LABELS[iv])
   const tones = [0, third, fifth, seventh].filter(v => v !== undefined).map(iv => ({ iv, pc: (rootPc + iv) % 12, label: label(iv) }))
   const guideIvs = [third ?? 0, seventh ?? fifth ?? 0]
-  return { symbol: clean, rootPc, group, tones, guide: guideIvs.map(iv => ({ iv, pc: (rootPc + iv) % 12, label: label(iv) })) }
+  return { symbol: clean, rootPc, bassPc, group, tones, guide: guideIvs.map(iv => ({ iv, pc: (rootPc + iv) % 12, label: label(iv) })) }
 }
 
 // 'chord' (a chord tone), 'tension' (an available tension) or 'outside', with its label.

@@ -1,9 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import {
   NOTES, getNoteIdx, getPitchClass, getAbsoluteNote, TUNINGS, spellAbove, spellChord, spellScale,
-  chordToneLabels, SCALES, INTERVAL_COLORS,
+  chordToneLabels, SCALES, INTERVAL_COLORS, scaleLabel,
 } from '../../src/utils/theory.js'
 import { cagedGrip, CAGED_ORDER, KEY_NAMES, pcAt, keyPc, mod12 } from '../../src/course/theory.js'
+
+describe('names of the scales', () => {
+  it('every scale has its own English name, and stays as it is in Italian', () => {
+    const names = Object.keys(SCALES), english = names.map(n => scaleLabel(n, 'en'))
+    expect(new Set(english).size).toBe(names.length)
+    expect(english.filter(n => /Ionio|Dorico|Frigio|Lidio|Misolidio|Locrio|Minore|Maggiore|Diminuita|Esatonale|Dominante|Dorica|Aumentato/.test(n))).toEqual([])
+    expect(names.map(n => scaleLabel(n, 'it'))).toEqual(names)
+  })
+})
 
 describe('note names', () => {
   it('reads sharps and flats', () => {

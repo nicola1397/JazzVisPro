@@ -102,7 +102,7 @@
           <div class="jd-feel">
             <label class="jd-feel-label">{{ t('label.scale') || 'SCALE' }}</label>
             <select v-model="fixedScale" class="jd-feel-select" style="width: 100%;">
-              <option v-for="s in scaleNames" :key="s" :value="s">{{ s }}</option>
+              <option v-for="s in scaleNames" :key="s" :value="s">{{ scaleText(s) }}</option>
             </select>
           </div>
         </div>
@@ -123,7 +123,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAudioStore } from '../stores/audio.js'
 import { useAppStore } from '../stores/app.js'
 import { useI18n } from '../composables/useI18n.js'
@@ -132,13 +132,13 @@ import { NOTES, NOTES_FLAT, SCALES, spellScale } from '../utils/theory.js'
 
 const audio = useAudioStore()
 const appStore = useAppStore()
-const { t } = useI18n()
+const { t, scaleText } = useI18n()
 const practice = usePracticeStore()
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const GL_ROOTS = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B']
-const ORDINALS_IT = ['', '1°', '2°', '3°', '4°', '5°', '6°', '7°']
-const ORDINALS_EN = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th']
+const ORDINALS_IT = ['', '1°', '2°', '3°', '4°', '5°', '6°', '7°', '8°']
+const ORDINALS_EN = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th']
 
 // ── State ─────────────────────────────────────────────────────────────────────
 const score = ref(0)
@@ -199,10 +199,12 @@ const scaleNames = computed(() => Object.keys(SCALES))
 const questionText = computed(() => {
   const ordinals = appStore.lang === 'it' ? ORDINALS_IT : ORDINALS_EN
   const deg = ordinals[targetDegree.value] || targetDegree.value + '°'
-  return t('gl.grade-label')
-    .replace('{0}', deg)
+  // "the 4th" of a scale of five or eight notes would be read as the interval: there the notes are counted
+  const seven = (SCALES[currentScale.value] || []).length === 7
+  return t(seven ? 'gl.grade-label' : 'gl.note-label')
+    .replace('{0}', seven ? deg : deg.replace('°', 'ª'))
     .replace('{1}', gameRoot.value)
-    .replace('{2}', currentScale.value)
+    .replace('{2}', scaleText(currentScale.value))
 })
 
 // Circle positions are computed on a 340-unit square: place them in percent so the circle can scale.
@@ -249,7 +251,9 @@ const flatButtons = computed(() => {
 })
 
 // ── Game Logic ────────────────────────────────────────────────────────────────
+let revealTimer = null
 async function startNext() {
+  clearTimeout(revealTimer)
   await audio.init()
   clearStates()
   feedbackMsg.value = ''
@@ -322,20 +326,21 @@ async function onNoteClick(idx, clickedIsFlat) {
     const correctIsFlat = glUsesFlat(correctName)
     feedbackMsg.value = t('gl.wrong-answer').replace('{0}', correctName)
     feedbackOk.value = false
+    active.value = false          // one answer per question
 
-    setTimeout(() => {
+    revealTimer = setTimeout(() => {
       if (correctIsFlat && NOTES[correctIdx] !== NOTES_FLAT[correctIdx]) {
         flatStates.value = { ...flatStates.value, [correctIdx]: 'correct' }
       } else {
         noteStates.value = { ...noteStates.value, [correctIdx]: 'correct' }
       }
       audio.playNoteImmediate(correctIdx, 0.6, 0.25, 'Electric Piano', 4)
-      active.value = false
     }, 500)
   }
 }
 
 function resetGame() {
+  clearTimeout(revealTimer)
   score.value = 0
   total.value = 0
   active.value = false
@@ -347,6 +352,7 @@ function resetGame() {
 }
 
 onMounted(() => { clearStates() })
+onUnmounted(() => clearTimeout(revealTimer))
 </script>
 
 <style scoped>

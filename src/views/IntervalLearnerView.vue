@@ -68,7 +68,7 @@ import { useGuitarInput, fretboardPositionsForMidi, midiToName } from '../compos
 import { useFretboardPick, setMark, setMarks, clearMarks, answerMark } from '../composables/useFretboardMarks.js'
 import { readStorage, writeStorage } from '../composables/useLocalStorage.js'
 import { usePracticeStore } from '../stores/practice.js'
-import { INTERVAL_COLORS, INTERVAL_DEGREES, TUNINGS, NOTES, NOTES_FLAT, ROOT_NAMES, getAbsoluteNote } from '../utils/theory.js'
+import { INTERVAL_COLORS, INTERVAL_DEGREES, TUNINGS, ROOT_NAMES, getAbsoluteNote } from '../utils/theory.js'
 import { BASE_OCTAVES }  from '../utils/constants.js'
 import { positionName, positionsOfMidi, allPositions, flashWrong, pickOne } from '../utils/fretRefs.js'
 import GuitarInputPanel  from '../components/shared/GuitarInputPanel.vue'
@@ -105,7 +105,7 @@ let targetInterval = 0
 let rootPos = null                 // reference mode: { s, f } of the root
 let rootMidi = null
 let targetMidi = null              // reference mode: the exact note to find
-let nextTimer = null
+let nextTimer = null, answerTimer = null
 
 function reset() {
   clearTimeout(nextTimer)
@@ -136,7 +136,7 @@ function pickRootPosition(iv) {
 }
 
 async function start() {
-  clearTimeout(nextTimer)
+  clearTimeout(nextTimer); clearTimeout(answerTimer)
   active.value = true; hasQuestion.value = true; misses.value = 0
   root           = Math.floor(Math.random() * 12)
   targetInterval = practice.pickWeighted('interval-learner', [...Array(11).keys()].map(i => i + 1), iv => intervalKey(iv))
@@ -204,7 +204,7 @@ function checkAnswer({ noteIndex, midi, positions, oct, played = '', pos = {} })
   const rightDegree = clicked === targetInterval
   const correct = rightDegree && (targetMidi === null || midi === targetMidi)
   practice.record('interval-learner', intervalKey(targetInterval), correct, { ...pos, guitar: !!played })
-  const label = INTERVAL_COLORS[clicked]?.short || '?'
+  const label = clicked === 0 ? 'R' : INTERVAL_DEGREES[clicked]
   const playedSuffix = played ? ` · 🎸 ${played}` : ''
 
   if (!correct && settings.retry) {
@@ -223,7 +223,8 @@ function checkAnswer({ noteIndex, midi, positions, oct, played = '', pos = {} })
   } else {
     statusText.value = (rightDegree ? fmt('pm.wrong-place', t('pm.ref-octave')) : t('il.wrong')) + playedSuffix
     revealCorrect()
-    setTimeout(() => playTargetNote(oct), 800)
+    clearTimeout(answerTimer)
+    answerTimer = setTimeout(() => playTargetNote(oct), 800)
   }
   scheduleNext(correct ? 1500 : 2800, correct)
 }
@@ -240,7 +241,7 @@ function revealCorrect() {
   const cells = targetMidi !== null
     ? positionsOfMidi(tuning(), targetMidi)
     : allPositions((s, f) => (tuning()[s] + f) % 12 === targetPc())
-  setMarks(cells, { color: INTERVAL_COLORS[targetInterval].color, label: INTERVAL_COLORS[targetInterval].short, cls: 'note-highlighted' })
+  setMarks(cells, { color: INTERVAL_COLORS[targetInterval].color, label: INTERVAL_DEGREES[targetInterval], cls: 'note-highlighted' })
 }
 
 // Retry mode: stop trying and see the answer.
@@ -265,13 +266,12 @@ async function onNoteClick({ s: stringIndex, f: fretIndex, noteIndex, midi: midi
 
 function onGuitarNote({ midi, noteIndex }) {
   if (!active.value) return
-  const notes = appStore.accidental === '#' ? NOTES : NOTES_FLAT
   checkAnswer({
     noteIndex,
     midi,
     positions: fretboardPositionsForMidi(appStore.currentTuning, midi),
     oct: Math.floor(midi / 12),
-    played: midiToName(midi, notes),
+    played: midiToName(midi, appStore.currentNotes),
   })
 }
 
@@ -284,7 +284,7 @@ watch(settings, () => {
 watch(descending, () => { if (hasQuestion.value) endQuestion() })
 
 useFretboardPick(onNoteClick)
-onUnmounted(() => clearTimeout(nextTimer))
+onUnmounted(() => { clearTimeout(nextTimer); clearTimeout(answerTimer) })
 </script>
 
 <style scoped>

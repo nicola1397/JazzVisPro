@@ -1,5 +1,6 @@
 import { computed, shallowReactive } from 'vue'
 import { useAppStore } from '../stores/app.js'
+import { scaleLabel } from '../utils/theory.js'
 import it from '../i18n/it.js'
 
 // Italian is bundled (default and fallback); English is downloaded only when chosen.
@@ -20,5 +21,5 @@ export function useI18n() {
     const d = TRANSLATIONS[appStore.lang] || TRANSLATIONS.it
     return d[key] !== undefined ? d[key] : (TRANSLATIONS.it[key] || key)
   })
-  return { t: (key) => t.value(key), lang: computed(() => appStore.lang) }
+  return { t: (key) => t.value(key), scaleText: name => scaleLabel(name, appStore.lang), lang: computed(() => appStore.lang) }
 }

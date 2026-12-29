@@ -174,16 +174,17 @@ const KINDS = {
     viewId: 'view-seventh-trainer',
     storageKey: 'jazzVizSeventhTrainer',
     qualities: {
-      maj7:     { tones: [0, 4, 7, 11], labels: ['R', '3', '5', 'maj7'],   symbol: 'maj7'    },
-      dom7:     { tones: [0, 4, 7, 10], labels: ['R', '3', '5', '7'],      symbol: '7'       },
-      m7:       { tones: [0, 3, 7, 10], labels: ['R', 'b3', '5', '7'],     symbol: 'm7'      },
-      m7b5:     { tones: [0, 3, 6, 10], labels: ['R', 'b3', 'b5', '7'],    symbol: 'm7b5'    },
+      maj7:     { tones: [0, 4, 7, 11], labels: ['R', '3', '5', '7'],      symbol: 'maj7'    },
+      dom7:     { tones: [0, 4, 7, 10], labels: ['R', '3', '5', 'b7'],     symbol: '7'       },
+      m7:       { tones: [0, 3, 7, 10], labels: ['R', 'b3', '5', 'b7'],    symbol: 'm7'      },
+      m7b5:     { tones: [0, 3, 6, 10], labels: ['R', 'b3', 'b5', 'b7'],   symbol: 'm7b5'    },
       dim7:     { tones: [0, 3, 6, 9],  labels: ['R', 'b3', 'b5', 'bb7'],  symbol: 'dim7'    },
-      mMaj7:    { tones: [0, 3, 7, 11], labels: ['R', 'b3', '5', 'maj7'],  symbol: 'm(maj7)' },
-      dom7sus4: { tones: [0, 5, 7, 10], labels: ['R', '4', '5', '7'],      symbol: '7sus4'   },
+      mMaj7:    { tones: [0, 3, 7, 11], labels: ['R', 'b3', '5', '7'],     symbol: 'm(maj7)' },
+      dom7sus4: { tones: [0, 5, 7, 10], labels: ['R', '4', '5', 'b7'],     symbol: '7sus4'   },
     },
     defaultQualities: ['maj7', 'dom7', 'm7', 'm7b5'],
     voicings: ['close', 'drop2', 'drop3'],
+    defaultVoicings: ['drop2'],              // the close ones often do not fit under a hand
     maxStretch: 5,
   },
 }
@@ -207,7 +208,7 @@ const practice = usePracticeStore()
 // ── Settings (remembered) ─────────────────────────────────────────────────────
 // reference: each question also says where to play (string set, CAGED shape or zone of frets);
 // retry: a wrong note does not end the question
-const defaults = { mode: 'chord', qualities: cfg.defaultQualities, voicings: [cfg.voicings[0]], inversions: inversionKeys, root: -1, reference: false, retry: false }
+const defaults = { mode: 'chord', qualities: cfg.defaultQualities, voicings: cfg.defaultVoicings || [cfg.voicings[0]], inversions: inversionKeys, root: -1, reference: false, retry: false }
 const stored = readStorage(cfg.storageKey, {}) || {}
 const LEGACY_MODES = { triad: 'chord', inversion: 'voicing' }   // first version of the triad exercise
 const settings = reactive({ ...defaults, ...stored })

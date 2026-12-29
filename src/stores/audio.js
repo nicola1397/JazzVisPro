@@ -8,11 +8,10 @@ export const useAudioStore = defineStore('audio', () => {
   let _chordSynth = null
   let _pianoSampler = null
   let _bassSynth = null
-  let _drumSynth = null
-  let _metronomeSynth = null
+  let _drumBus = null, _clickBus = null, _noise = null
+  const _live = new Set()          // drum and click hits scheduled or sounding
   let _isInitialized = false
   let _currentPreset = null
-  let _currentOscillators = []
 
   const METRONOME_SAMPLES = {
     Beep:  { type:'osc', freqDown:1000, freqUp:800,  shape:'sine'     },
@@ -49,7 +48,7 @@ export const useAudioStore = defineStore('audio', () => {
       const filter     = new Tone.Filter({ frequency:2000, type:'lowpass', rolloff:-12 }).connect(reverb)
       
       _chordSynth = new Tone.PolySynth(Tone.Synth, {
-        maxPolyphony: 8,
+        maxPolyphony: 24,
         oscillator: { type:'triangle' },
         envelope: { attack:0.05, decay:0.3, sustain:0.6, release:1.0 },
         volume: -12,
@@ -58,25 +57,16 @@ export const useAudioStore = defineStore('audio', () => {
 
       _bassSynth = new Tone.MonoSynth({
         oscillator: { type:'sine' },
-        envelope: { attack:0.05, decay:0.3, sustain:0.4, release:0.8 },
+        envelope: { attack:0.01, decay:0.3, sustain:0.4, release:0.2 },
         volume: -8
       }).connect(compressor)
 
-      _drumSynth = new Tone.NoiseSynth({
-        noise: { type: 'white' },
-        envelope: { attack: 0.001, decay: 0.05, sustain: 0 },
-        volume: -8
-      }).connect(compressor)
-
-      _metronomeSynth = new Tone.Synth({
-        oscillator: { type: 'sine' },
-        envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.05 },
-        volume: -10
-      }).toDestination()
+      _drumBus = new Tone.Gain(1).connect(compressor)
+      _clickBus = new Tone.Gain(1).toDestination()
 
       _pianoSampler = new Tone.Sampler({
-        urls: { A1:'A1.mp3', A2:'A2.mp3' },
-        baseUrl: 'https://tonejs.github.io/audio/salamander/',
+        urls: { A1:'A1.mp3', A2:'A2.mp3', A3:'A3.mp3', C4:'C4.mp3', 'F#4':'Fs4.mp3', C5:'C5.mp3', A5:'A5.mp3' },
+        baseUrl: `${import.meta.env.BASE_URL}audio/piano/`,       // Salamander Grand Piano, see LICENSE.txt there
       }).connect(compressor)
 
       _isInitialized = true
@@ -109,16 +99,8 @@ export const useAudioStore = defineStore('audio', () => {
     try { if (_chordSynth) _chordSynth.releaseAll() } catch {}
     try { if (_pianoSampler) _pianoSampler.releaseAll() } catch {}
     try { if (_bassSynth) _bassSynth.triggerRelease() } catch {}
-    try { if (_metronomeSynth) _metronomeSynth.triggerRelease() } catch {}
-    _currentOscillators.forEach(({ osc, gain }) => {
-      try {
-        const now = Tone.now()
-        gain.gain.cancelScheduledValues(now)
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1)
-        osc.stop(now + 0.1)
-      } catch {}
-    })
-    _currentOscillators = []
+    _live.forEach(s => { try { s.stop() } catch {} })
+    _live.clear()
   }
 
   // `octave` places a bare pitch class (0-11), as playChord does; absolute MIDI notes are played as they are.
@@ -141,17 +123,18 @@ export const useAudioStore = defineStore('audio', () => {
     } catch (e) { console.warn('playNoteImmediate error:', e) }
   }
 
-  async function playChord(tones, rootMidiNote, time, duration, vol, soundName, octave = 4) { // UPDATED PARAMS
+  async function playChord(tones, rootMidiNote, time, duration, vol, soundName, octave = 4, velocity = 1) {
     await init()
     if (!_isInitialized) return
-    stopAll()
+    // a chord scheduled ahead by the band must not cut what is still sounding
+    if (!(time > Tone.now())) stopAll()
     if (!tones.length) return
     
     const startTime = (time && time > Tone.now()) ? time : Tone.now() + 0.01
 
     try {
       let synth = _chordSynth
-      if (soundName === 'Grand Piano' && _pianoSampler) synth = _pianoSampler
+      if (soundName === 'Grand Piano' && _pianoSampler?.loaded) synth = _pianoSampler
       else _setPreset(soundName)
       
       const db = vol <= 0 ? -100 : Math.min(0, 20 * Math.log10(vol * 2))
@@ -165,7 +148,7 @@ export const useAudioStore = defineStore('audio', () => {
         const absoluteNote = baseMidi + interval
         return Tone.Frequency(pitchToFrequency(absoluteNote)).toNote()
       })
-      synth.triggerAttackRelease(notes, duration, startTime)
+      synth.triggerAttackRelease(notes, duration, startTime, velocity)
     } catch (e) { console.warn('playChord error:', e) }
   }
 
@@ -175,24 +158,78 @@ export const useAudioStore = defineStore('audio', () => {
     if (!_isInitialized || !_chordSynth || !midis.length) return
     try {
       _setPreset(soundName)
+      _chordSynth.volume.value = -12          // whatever level the last page left
       const startTime = (time && time > Tone.now()) ? time : Tone.now() + 0.01
       const notes = midis.map(m => Tone.Frequency(pitchToFrequency(m)).toNote())
       _chordSynth.triggerAttackRelease(notes, duration, startTime, velocity)
     } catch (e) { console.warn('playNotesAt error:', e) }
   }
 
+  // ── Drums and clicks ────────────────────────────────────────────────────────
+  // tone: [shape, from Hz, to Hz, decay s, level]; noise: [filter, Hz, decay s, level, attack s]
+  const VOICES = {
+    kick:  { tone: ['sine', 130, 48, 0.4, 0.95], noise: ['lowpass', 1200, 0.03, 0.3] },
+    snare: { tone: ['triangle', 215, 175, 0.16, 0.4], noise: ['highpass', 1500, 0.24, 0.5] },
+    stick: { tone: ['triangle', 1750, 1650, 0.06, 0.35], noise: ['bandpass', 2600, 0.04, 0.35] },
+    hat:   { noise: ['highpass', 7500, 0.09, 0.6] },
+    pedal: { noise: ['highpass', 5500, 0.13, 0.45] },
+    ride:  { tone: ['sine', 3400, 3390, 0.3, 0.1], noise: ['highpass', 6000, 0.8, 0.35] },
+    crash: { noise: ['highpass', 3000, 2.2, 0.45] },
+    tom:   { tone: ['sine', 190, 125, 0.45, 0.8] },
+    floor: { tone: ['sine', 125, 82, 0.55, 0.9] },
+    brush: { noise: ['bandpass', 2800, 0.35, 1.4, 0.05] },
+  }
+  function noiseBuffer(ctx) {
+    if (_noise && _noise.sampleRate === ctx.sampleRate) return _noise
+    _noise = ctx.createBuffer(1, ctx.sampleRate * 2.5, ctx.sampleRate)
+    const d = _noise.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    return _noise
+  }
+  // One hit: its own nodes, so hits can overlap, be scheduled in any order and keep their own loudness.
+  function shot(source, tail, t, attack, decay, level, bus = _drumBus) {
+    const ctx = Tone.getContext().rawContext, g = ctx.createGain()
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(level, t + attack)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay)
+    tail.connect(g)
+    Tone.connect(g, bus)
+    source.start(t)
+    source.stop(t + attack + decay + 0.02)
+    _live.add(source)
+    source.onended = () => { _live.delete(source); g.disconnect() }
+  }
+  function playDrum(voice, time, gain = 0.3) {
+    const spec = VOICES[voice]
+    if (!_drumBus || !spec || !(gain > 0)) return
+    const ctx = Tone.getContext().rawContext, t = Math.max(time || 0, ctx.currentTime + 0.005)
+    if (spec.tone) {
+      const [shape, from, to, decay, level] = spec.tone
+      const osc = ctx.createOscillator()
+      osc.type = shape
+      osc.frequency.setValueAtTime(from, t)
+      osc.frequency.exponentialRampToValueAtTime(to, t + Math.min(0.08, decay))
+      shot(osc, osc, t, 0.002, decay, level * gain)
+    }
+    if (spec.noise) {
+      const [type, freq, decay, level, attack = 0.002] = spec.noise
+      const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter()
+      src.buffer = noiseBuffer(ctx); src.loop = true
+      filter.type = type; filter.frequency.value = freq
+      src.connect(filter)
+      shot(src, filter, t, attack, decay, level * gain)
+    }
+  }
+
   function playClick(time, isDownbeat, vol, soundName, multiplier = 1.0) {
-    if (!_isInitialized || !_metronomeSynth) return
-    const now = Tone.now()
-    const startTime = (time && time > now) ? time : now + 0.01
-    try {
-      const sound = METRONOME_SAMPLES[soundName] || METRONOME_SAMPLES.Beep
-      const freq = isDownbeat ? sound.freqDown : sound.freqUp
-      
-      _metronomeSynth.oscillator.type = sound.shape || 'sine'
-      _metronomeSynth.volume.value = Tone.gainToDb(vol * multiplier)
-      _metronomeSynth.triggerAttackRelease(freq, 0.05, startTime)
-    } catch {}
+    const level = vol * multiplier * 0.3
+    if (!_clickBus || !(level > 0)) return
+    const sound = METRONOME_SAMPLES[soundName] || METRONOME_SAMPLES.Beep
+    const ctx = Tone.getContext().rawContext, t = Math.max(time || 0, ctx.currentTime + 0.005)
+    const osc = ctx.createOscillator()
+    osc.type = sound.shape || 'sine'
+    osc.frequency.setValueAtTime(isDownbeat ? sound.freqDown : sound.freqUp, t)
+    shot(osc, osc, t, 0.001, 0.06, level, _clickBus)
   }
 
   function playBass(midiNote, time, dur, vol = 0.5) { // UPDATED PARAMS
@@ -204,21 +241,6 @@ export const useAudioStore = defineStore('audio', () => {
       const absoluteNote = midiNote < 12 ? midiNote + 36 : midiNote
       const freq = pitchToFrequency(absoluteNote)
       _bassSynth.triggerAttackRelease(freq, dur, startTime, vol)
-    } catch(e) {}
-  }
-
-  async function playDrum(type, time, vol = 0.3) {
-    if (!_drumSynth) return
-    const now = Tone.now()
-    const startTime = (time && time > now) ? time : now + 0.01
-    try {
-      if (type === 'ride') {
-        _drumSynth.envelope.decay = 0.05
-        _drumSynth.triggerAttack(startTime, vol)
-      } else if (type === 'snare') {
-        _drumSynth.envelope.decay = 0.15
-        _drumSynth.triggerAttack(startTime, vol * 0.5)
-      }
     } catch(e) {}
   }
 

@@ -42,6 +42,7 @@ export const MENU_GROUPS = [
     { sub: 'nsub.ear' },
     { to: '/interval-ear-training', label: 'nav.interval-ear-training' },
     { to: '/ear-training',          label: 'nav.ear-training' },
+    { to: '/ear-progressions',      label: 'nav.ear-progressions' },
     { to: '/ear-playback',          label: 'nav.ear-playback' },
     { sub: 'nsub.harmony' },
     { to: '/functional-harmony', label: 'nav.functional-harmony' },

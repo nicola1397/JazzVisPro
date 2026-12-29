@@ -62,8 +62,10 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePlaybackStore } from '../stores/playback.js'
 import { useI18n } from '../composables/useI18n.js'
-import { NOTES, NOTES_FLAT } from '../utils/theory.js'
+import { getNoteIdx } from '../utils/theory.js'
 import { parseChord } from '../utils/chordParser.js'
+import { detectKey } from '../utils/harmony.js'
+import { chordMover, keyAt } from '../utils/transpose.js'
 
 const router = useRouter()
 const pb = usePlaybackStore()
@@ -76,27 +78,12 @@ const copyLabel = ref('')
 
 function transpose() {
   const n = semitones.value || 0
-  const tokens = inputText.value.split(/(\s+|\|)/)
-  outputText.value = tokens.map(token => {
-    const trimmed = token.trim()
-    if (!trimmed || trimmed === '|' || trimmed === '%') return token
-    const p = parseChord(trimmed)
-    if (!p) return token
-    let rootIdx = NOTES.indexOf(p.root)
-    const useFlat = rootIdx === -1
-    if (useFlat) rootIdx = NOTES_FLAT.indexOf(p.root)
-    if (rootIdx === -1) return token
-    const shift = (name, flat) => {
-      let i = NOTES.indexOf(name)
-      if (i === -1) i = NOTES_FLAT.indexOf(name)
-      if (i === -1) return name
-      const j = ((i + n) % 12 + 12) % 12
-      return flat ? NOTES_FLAT[j] : NOTES[j]
-    }
-    // slash chords: the bass note moves with the chord (C/E -> D/F#)
-    const rest = p.rest.replace(/\/([A-G][#b]?)/, (_, bass) => '/' + shift(bass, useFlat || bass.includes('b')))
-    return shift(p.root, useFlat) + rest
-  }).join('')
+  const tokens = inputText.value.split(/(\s+|\||\[[^\]]*\])/)      // [A] and [3/4] are not chords
+  const chords = tokens.filter(x => parseChord(x))
+  if (!chords.length) { outputText.value = inputText.value; return }
+  const key = detectKey(chords) || { root: parseChord(chords[0]).root, mode: 'major' }
+  const move = chordMover(key, keyAt(getNoteIdx(key.root) + n, key.mode))
+  outputText.value = tokens.map(x => (x && !x.startsWith('[') ? move(x) : x)).join('')
 }
 
 function copyOutput() {

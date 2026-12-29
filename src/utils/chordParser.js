@@ -1,4 +1,4 @@
-import { NOTES, NOTES_FLAT, ROOT_NAMES, SCALES, getNoteIdx } from './theory.js'
+import { SCALES, getNoteIdx } from './theory.js'
 
 export const CHORD_INTERVALS = {
   'maj7':    [0,4,7,11],
@@ -30,91 +30,223 @@ export const CHORD_INTERVALS = {
   'add9':    [0,4,7,2],
 }
 
-const CHORD_TO_SCALE = {
-  'maj7':'Ionio (Maj7)', 'maj9':'Ionio (Maj7)', 'maj7#11':'Lidio (Maj7#11)', 'maj#11':'Lidio (Maj7#11)', 'maj9#11':'Lidio (Maj7#11)',
-  'maj':'Ionio (Maj7)', 'M':'Ionio (Maj7)',
-  'm7':'Dorico (m7)', 'm9':'Dorico (m7)', 'm':'Minore Naturale (Aeolian)',
-  'm7b5':'Locrio', 'ø':'Locrio', 'dim7':'Diminuita (T/S)', 'dim':'Diminuita (T/S)',
-  '7alt':'Altered (7alt)', '7':'Misolidio (7)', '9':'Misolidio (7)', '13':'Misolidio (7)',
-  'mMaj7':'Minore Melodica', 'aug':'Esatonale',
-}
+const BASS = /\/([A-G][#b]?)$/
 
+// 'C7/E' -> { root: 'C', rest: '7/E', quality: '7', bass: 'E' }
 export function parseChord(chordStr) {
   const match = chordStr.trim().match(/^([A-G][#b]?)(.*)/)
   if (!match) return null
-  return { root: match[1], rest: match[2] }
+  const rest = match[2]
+  return { root: match[1], rest, quality: rest.replace(BASS, '').trim(), bass: rest.trim().match(BASS)?.[1] || '' }
+}
+
+// Intervals read from the symbol itself, for the qualities not in the table (13b9, m69, 7#5#9...)
+function readIntervals(q) {
+  const s = q.replace(/[()\s]/g, '').replace('6/9', '69')
+  const minor = /^(m(?!aj)|min|-)/.test(s)
+  const has = re => re.test(s)
+  const add = has(/add/)
+  const dim = has(/^(dim|°|o)/), half = has(/ø/)
+  const maj = has(/maj|M|\^|Δ/)
+  const alt = has(/alt/)
+  const sus2 = has(/sus2/), sus = has(/sus/) && !sus2
+  const body = s.replace(/[#b]\d+|add\d+|sus\d?/g, '')      // the number of the chord, without alterations
+  const top = +(body.match(/\d+/)?.[0] || 0)
+  const b5 = has(/b5/) || dim || half, s5 = has(/#5|aug|\+/)
+  if (s === '5') return [0, 7]
+
+  const out = [0]
+  if (sus2) out.push(2)
+  else if (sus) { out.push(5); if (has(/add3/)) out.push(4) }
+  else out.push(minor || dim || half ? 3 : 4)
+  if (alt) out.push(6)
+  else if (b5 || s5) { if (b5) out.push(6); if (s5) out.push(8) }
+  else if (top !== 13) out.push(7)
+  if (top === 6 || top === 69) out.push(9)
+  else if (dim && top === 7) out.push(9)
+  else if (top >= 7 || half || (alt && !top)) out.push(maj ? 11 : 10)
+  else if (maj && s.includes('^')) out.push(11)
+
+  if (has(/b9/)) out.push(1)
+  if (has(/#9/)) out.push(3)
+  if (!has(/[b#]9/) && ([9, 11, 69].includes(top) || (add && has(/add9/)))) out.push(2)
+  if (has(/#11/)) out.push(6)
+  else if (top === 11 || has(/add4|add11/)) out.push(5)
+  if (has(/b13|b6/)) out.push(8)
+  else if (top === 13 || has(/add13/)) out.push(9)
+  return [...new Set(out)]
 }
 
 export function getChordIntervals(chordStr) {
   const p = parseChord(chordStr)
   if (!p) return []
-  const rest = p.rest.trim()
+  const rest = p.quality.replace(/M(?!aj)(?=\d|$)/, 'maj')     // CM7 is Cmaj7, not Cm7
   // Exact match first: "m" (minor) must not be taken for "M" (major).
+  if (CHORD_INTERVALS[rest]) return CHORD_INTERVALS[rest]
   for (const [suffix, intervals] of Object.entries(CHORD_INTERVALS)) {
-    if (rest === suffix) return intervals
+    if (suffix.length > 1 && rest.toLowerCase() === suffix.toLowerCase()) return intervals
   }
-  for (const [suffix, intervals] of Object.entries(CHORD_INTERVALS)) {
-    if (rest.toLowerCase() === suffix.toLowerCase()) return intervals
-  }
-  if (!rest || rest === 'maj' || rest === 'M') return CHORD_INTERVALS['maj']
-  if (rest.includes('sus') && /7|9|13/.test(rest)) return CHORD_INTERVALS['7sus4']
-  if (rest.includes('sus2')) return CHORD_INTERVALS['sus2']
-  if (rest.includes('sus')) return CHORD_INTERVALS['sus4']
-  if (rest.includes('maj7')) return CHORD_INTERVALS['maj7']
-  if (rest.includes('m7b5') || rest.includes('ø')) return CHORD_INTERVALS['m7b5']
-  if (rest.includes('mMaj7') || rest.includes('mM7')) return CHORD_INTERVALS['mMaj7']
-  if (rest.includes('m7')) return CHORD_INTERVALS['m7']
-  if (rest.includes('dim7')) return CHORD_INTERVALS['dim7']
-  if (rest.includes('dim')) return CHORD_INTERVALS['dim']
-  if (rest.includes('aug')) return CHORD_INTERVALS['aug']
-  if (rest.includes('alt')) return CHORD_INTERVALS['7alt']
-  if (rest.match(/^m(?!aj)/i)) return CHORD_INTERVALS['m7']
-  if (rest.includes('7')) return CHORD_INTERVALS['7']
-  return CHORD_INTERVALS['maj']
+  return rest ? readIntervals(rest) : CHORD_INTERVALS['maj']
 }
 
-export function getChordScale(chordStr, nextChord = null, genre = 'jazz') {
-  const p = parseChord(chordStr)
-  if (!p) return 'Ionio (Maj7)'
-  const rest = p.rest.trim()
+// ── The scale of a chord ───────────────────────────────────────────────────────
+const mod12 = n => ((n % 12) + 12) % 12
 
-  if (rest.includes('sus4') || rest.includes('sus')) return 'Misolidio (7)'
+// What the harmonic rules look at: root, notes (semitones above the root) and family. Null for N.C.
+// maj, min, dom (major 3rd and b7), sus, half (m7b5), dim, aug (no 7th), five (power chord)
+export function chordShape(symbol) {
+  const clean = String(symbol ?? '').replace(/[()]/g, '')
+  const p = parseChord(clean)
+  const root = p ? getNoteIdx(p.root) : -1
+  if (root < 0) return null
+  const ivs = getChordIntervals(clean).map(mod12)
+  const has = n => ivs.includes(n)
+  const family = has(5) && /sus/.test(p.quality) ? 'sus'
+    : has(4) ? (has(10) ? 'dom' : has(8) && !has(7) && !has(11) ? 'aug' : 'maj')
+    : has(3) ? (has(6) && !has(7) ? (has(10) ? 'half' : 'dim') : 'min')
+    : has(2) || has(5) ? 'sus' : 'five'
+  return { root, ivs, family, seventh: has(10) || has(11), quality: p.quality }
+}
 
-  // Dominants with their alterations written in the symbol
-  if (/7|9|13/.test(rest) && !/maj|m(?!aj)|dim|ø/.test(rest.replace(/b9|#9|b13|#11|b5|#5|alt/g, ''))) {
-    if (rest.includes('alt') || rest.includes('#9') || (rest.includes('b9') && rest.includes('b13'))) return 'Altered (7alt)'
-    if (rest.includes('b9')) return 'Diminuita (S/T)'
-    if (rest.includes('#11')) return 'Lidio Dominante'
-    if (rest.includes('b13') || rest.includes('#5')) return 'Misolidio b13'
-  }
+// { root: 'Bb', mode: 'minor' } or 'Bbm' -> { tonic: 10, minor: true }
+export function keyTonic(key) {
+  if (!key) return null
+  const [, name, m] = typeof key === 'string' ? key.match(/^([A-G][#b]?)\s*(m(?!aj)|-)?/) || [] : [0, key.root, key.mode === 'minor']
+  const tonic = name ? getNoteIdx(name) : -1
+  return tonic < 0 ? null : { tonic, minor: !!m }
+}
 
-  // Genre-aware dominant scale selection
-  if (rest === '7' || rest === '9' || rest === '13') {
-    if (genre === 'blues') return 'Blues'
-    if (nextChord) {
-      const np = parseChord(nextChord)
-      if (np) {
-        const curIdx  = getNoteIdx(p.root)
-        const nextIdx = getNoteIdx(np.root)
-        // V7 resolving down a fifth: to a minor chord the b9 and b13 of the
-        // altered scale fit the minor key; to a major chord mixolydian does.
-        if (curIdx !== -1 && nextIdx !== -1 && ((curIdx + 5) % 12) === nextIdx) {
-          const nextRest = np.rest.trim()
-          const toMinor = /^m(?!aj)/.test(nextRest) || /dim|ø|m7b5/.test(nextRest)
-          return toMinor ? 'Altered (7alt)' : 'Misolidio (7)'
-        }
-      }
+const ION = 'Ionio (Maj7)', DOR = 'Dorico (m7)', PHR = 'Frigio', LYD = 'Lidio (Maj7#11)', MIX = 'Misolidio (7)', AEO = 'Minore Naturale (Aeolian)'
+const LOC = 'Locrio', MEL = 'Minore Melodica', ALT = 'Altered (7alt)', LYD_DOM = 'Lidio Dominante', MIX_B13 = 'Misolidio b13'
+const PHR_DOM = 'Frigio Dominante (7b9b13)', LYD_AUG = 'Lidio Aumentato (Maj7#5)', HALF_WHOLE = 'Diminuita (S/T)', WHOLE_HALF = 'Diminuita (T/S)', WHOLE = 'Esatonale'
+
+// If the usual scale lacks a note written in the symbol, the first of these that has them all
+const OTHERS = {
+  maj: [ION, LYD, MIX, LYD_AUG], min: [DOR, AEO, PHR, MEL, 'Minore Armonica', LOC, 'Locrio #2'], half: [LOC, 'Locrio #2'], dim: [WHOLE_HALF],
+  dom: [MIX, LYD_DOM, MIX_B13, PHR_DOM, HALF_WHOLE, WHOLE, ALT], sus: [MIX, MIX_B13, PHR, ION], aug: [WHOLE], five: [ION],
+}
+const holds = (scale, ivs) => ivs.every(i => SCALES[scale].includes(i) || (scale === ALT && i === 7))
+
+// Scale and function of one chord -> { scale, reason }, null for N.C. All the context is optional:
+//   next      the chord it moves to            prev   the chord before
+//   key       the key of the moment            genre  'blues' keeps the blues scale on the plain dominants
+//   beats     how long the chord lasts         blues  the tonic of the tune is a dominant chord (I7)
+//   triadic   folk or pop harmony, mostly plain triads: minor keys are natural minor
+export function chordScaleInfo(symbol, { next = null, prev = null, key = null, genre = 'jazz', beats = 0, blues = false, triadic = false } = {}) {
+  const c = chordShape(symbol)
+  if (!c) return null
+  const { ivs, family } = c
+  const has = n => ivs.includes(n)
+  const n = chordShape(next), p = chordShape(prev), k = keyTonic(key)
+  const d = k ? mod12(c.root - k.tonic) : -1
+  const major = !!k && !k.minor, minor = !!k && k.minor
+  const by = n ? mod12(n.root - c.root) : -1           // how far the next root is: 5 = down a fifth
+  const nextMinor = !!n && ['min', 'half', 'dim'].includes(n.family)
+  const [scale, reason] = pick()
+  return { scale: holds(scale, ivs) || scale === 'Blues' ? scale : OTHERS[family].find(s => holds(s, ivs)) || scale, reason }
+
+  function pick() {
+    switch (family) {
+      case 'half': return [LOC, d === 2 || by === 5 ? 'ii' : 'half']
+      case 'dim':  return major && d === 11 && !has(9) ? [LOC, 'vii'] : [WHOLE_HALF, 'dim']
+      case 'aug':  return [WHOLE, 'symbol']
+      case 'min':  return minorChord()
+      case 'sus':  return sus()
+      case 'dom':  return dominant()
+      case 'five': return (major && [2, 4, 9].includes(d)) || (minor && [0, 5, 7].includes(d)) ? minorChord() : majorChord()
+      default:     return majorChord()
     }
-    return 'Misolidio (7)'
   }
 
-  for (const [suffix, scale] of Object.entries(CHORD_TO_SCALE)) {
-    if (rest === suffix) return scale
+  function minorChord() {
+    if (has(11)) return [MEL, d === 0 ? 'i' : 'symbol']
+    if (has(9) && !has(10)) {
+      if ((major && [2, 4, 9].includes(d)) || (by === 5 && n.family === 'dom')) return [DOR, 'ii']
+      return minor && d === 5 ? [DOR, 'iv'] : [MEL, d === 0 ? 'i' : d === 5 ? 'iv' : 'symbol']     // in a major key the iv m6 has the key's natural 7th
+    }
+    if (beats >= 32 || (beats >= 16 && !(major && [4, 9].includes(d)))) {
+      if (!triadic) return [DOR, 'modal']
+    }
+    if (major && d === 4) return [has(2) ? AEO : PHR, 'iii']
+    if (major && d === 9) return [AEO, 'vi']
+    if (minor && d === 0) return triadic ? [AEO, 'i'] : [c.seventh || family === 'five' ? DOR : MEL, 'i']
+    if (minor && d === 7 && !(n?.family === 'dom' && by === 5)) return [triadic ? PHR : AEO, 'v']
+    if (major && d === 2) return [DOR, 'ii']
+    if (d === 5) return [DOR, 'iv']
+    return [DOR, by === 5 && (n.family === 'dom' || n.family === 'sus') ? 'ii' : 'minor']
   }
-  if (rest.includes('alt')) return 'Altered (7alt)'
-  if (rest.match(/^m(?!aj)/i)) return 'Dorico (m7)'
-  if (rest.includes('7')) return 'Misolidio (7)'
-  return 'Ionio (Maj7)'
+
+  function majorChord() {
+    if (has(8) && has(11)) return [LYD_AUG, 'symbol']
+    if (has(6)) return [LYD, 'symbol']
+    if (!k) return [ION, 'I']
+    if (d === 0) return [ION, 'I']
+    if (minor && d === 3) return [ION, 'III']
+    // reached from its own V7 it is a new tonic, except on the degrees that are home to the lydian
+    if (c.seventh && p?.family === 'dom' && mod12(c.root - p.root) === 5 && d !== (minor ? 8 : 5)) return [ION, 'I']
+    if (minor && d === 8) return [LYD, 'VI']
+    if (major && d === 5) return [LYD, 'IV']
+    if (has(11)) return d === 7 ? [ION, 'I'] : [LYD, 'borrowed']
+    if (minor && d === 10) return [MIX, 'VII']
+    if ([1, 3, 8, 10].includes(d)) return [LYD, 'borrowed']
+    if (has(9)) return d === 7 ? [MIX, 'V'] : [ION, 'I']                          // a 6th chord is a point of rest
+    // plain triads on the other degrees work as dominants
+    if (d === 7) return minor ? [PHR_DOM, 'V-to-minor'] : [MIX, 'V']
+    return (by === 5 && nextMinor) || (by === 1 && n.family === 'maj') ? [PHR_DOM, 'V-to-minor'] : [MIX, by === 5 ? 'V' : 'major']
+  }
+
+  function sus() {
+    if (has(10)) {
+      if (has(1) || (by === 5 && nextMinor && !has(2) && !has(9) && !has(8))) return [PHR, 'sus']
+      return [has(8) ? MIX_B13 : MIX, 'sus']
+    }
+    if (d === 0) return [minor ? (triadic ? AEO : DOR) : ION, minor ? 'i' : 'I']
+    if (major && [2, 4, 9].includes(d)) return [d === 2 ? DOR : d === 4 && !has(2) ? PHR : AEO, d === 2 ? 'ii' : d === 4 ? 'iii' : 'vi']
+    return major && d === 5 && !has(5) ? [LYD, 'IV'] : [MIX, 'sus']
+  }
+
+  function dominant() {
+    const plain = !ivs.some(i => [1, 3, 6, 8].includes(i))
+    if (plain && genre === 'blues') return ['Blues', 'blues']
+    // does it belong to a minor chord? It resolves there, or its ii was a m7b5, or it is the V of a minor key
+    const down = by === 5
+    const afterTwo = !!p && mod12(c.root - p.root) === 5 && ['min', 'half'].includes(p.family)
+    const deceptive = by === 1 && n.family === 'maj'                            // V7 to bVI, as in a minor key
+    const fifth = d === 7 || (d < 0 && afterTwo)
+    const toMinor = down ? nextMinor : deceptive || (by !== 11 && ((afterTwo && p.family === 'half') || (minor && d === 7)))
+
+    // 1. alterations written in the symbol
+    if (/alt/.test(c.quality)) return [ALT, 'symbol']
+    if (!plain) {
+      const nine = has(1) || has(3), aug5 = has(8) && !has(7)
+      if (nine && aug5) return [ALT, 'symbol']
+      if (has(9)) return [nine ? HALF_WHOLE : LYD_DOM, 'symbol']                // 13b9, 13#9, 13#11
+      if (has(8) && !aug5) return [has(3) ? ALT : has(1) || (toMinor && !has(2)) ? PHR_DOM : MIX_B13, toMinor ? 'V-to-minor' : 'symbol']
+      if (aug5) return [toMinor && !has(2) ? ALT : WHOLE, toMinor ? 'V-to-minor' : 'symbol']
+      if (has(6) && !has(7)) return [toMinor && !has(2) ? ALT : nine ? HALF_WHOLE : LYD_DOM, toMinor ? 'V-to-minor' : 'symbol']
+      if (has(6)) return [nine ? HALF_WHOLE : LYD_DOM, 'symbol']
+      if (has(3)) return [toMinor ? ALT : HALF_WHOLE, toMinor ? 'V-to-minor' : 'symbol']
+      return [toMinor ? PHR_DOM : HALF_WHOLE, toMinor ? 'V-to-minor' : 'symbol']
+    }
+    // 2. plain dominants: by where they go
+    if (has(5)) return [MIX, 'sus']                                             // C11, played as C9sus
+    if (blues && (d === 0 || d === 5)) return [MIX, 'blues']
+    if (toMinor || (down && afterTwo && p.family === 'half' && n.family === 'dom')) return [has(9) ? MIX : has(2) ? MIX_B13 : PHR_DOM, 'V-to-minor']
+    if (down) return [MIX, d !== 7 && (n.family === 'dom' || n.family === 'sus') ? 'V-of-V' : 'V']
+    if (by === 11) return [LYD_DOM, 'subV']
+    if ((major && d === 10) || (d >= 0 && d !== 7 && by === 2 && n.family === 'maj')) return [LYD_DOM, 'backdoor']
+    if (fifth || d === 0) return [MIX, fifth ? 'V' : 'I7']
+    if (minor && d === 10) return [MIX, 'VII']                                  // its #11 would be the major 3rd of the key
+    if (major && d === 4) return [PHR_DOM, 'V-to-minor']                        // V of the vi, even if the vi does not come
+    if (afterTwo) return [MIX, 'V']                                             // ii-V left open
+    return k ? [LYD_DOM, 'nonresolving'] : [MIX, 'dom']
+  }
+}
+
+// The scale of a chord on its own: the next chord and the key, when known, make the choice better.
+// utils/harmony.js reads a whole tune.
+export function getChordScale(chordStr, nextChord = null, genre = 'jazz', key = null) {
+  return chordScaleInfo(chordStr, { next: nextChord, genre, key })?.scale || ION
 }
 
 export const PRESET_PROGRESSIONS = {
@@ -124,72 +256,4 @@ export const PRESET_PROGRESSIONS = {
   'Turnaround (C)': '| Cmaj7 | Am7 | Dm7 | G7 |',
   'Rhythm Changes (Bb)': '| Bbmaj7 G7 | Cm7 F7 | Bbmaj7 G7 | Cm7 F7 | Fm7 Bb7 | Ebmaj7 Ab7 | Dm7 G7 | Cm7 F7 |',
   "Autumn Leaves (style)": '| Cm7 | F7 | Bbmaj7 | Ebmaj7 | Am7b5 | D7 | Gm7 | Gm7 |',
-}
-
-// Minor keys are usually written with sharps for C#, F#, G# (fewer accidentals than Db, Gb, Ab minor)
-const MINOR_KEY_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B']
-
-export function detectKey(chords) {
-  if (!chords || chords.length === 0) return null
-  const MAJOR_SCALE = [
-    {q:'maj7'}, {q:'—'}, {q:'m7'}, {q:'—'}, {q:'m7'}, {q:'maj7'},
-    {q:'—'}, {q:'7'}, {q:'—'}, {q:'m7'}, {q:'—'}, {q:'m7b5'}
-  ]
-  const MINOR_SCALE = [
-    {q:'m7'}, {q:'—'}, {q:'m7b5'}, {q:'maj7'}, {q:'—'}, {q:'m7'},
-    {q:'—'}, {q:'7'}, {q:'maj7'}, {q:'—'}, {q:'7'}, {q:'—'}
-  ]
-  function chordQualityGroup(rest) {
-    if (!rest) return 'maj'
-    if (rest.includes('m7b5') || rest.includes('ø')) return 'm7b5'
-    if (rest.includes('mMaj')) return 'mMaj7'
-    if (rest.includes('dim')) return 'dim7'
-    if (rest.includes('maj7') || rest.includes('Maj7')) return 'maj7'
-    if (rest.match(/m(?!aj)/i) || rest.includes('min')) {
-      return rest.includes('7') ? 'm7' : 'm'
-    }
-    if (rest.includes('7')) return '7'
-    return 'maj'
-  }
-  function qualityMatch(actual, expected) {
-    if (expected === '—') return 0
-    if (actual === expected) return 2
-    if (expected === '7' && (actual === 'maj' || actual === 'maj7')) return 0.5
-    if (expected === 'maj7' && actual === 'maj') return 1
-    if (expected === 'm7' && actual === 'm') return 1
-    return 0
-  }
-  // A major key and its relative minor share the same chords, so they often tie
-  // (Cm7 F7 Bbmaj7 is ii V I in Bb and iv VII7 III in G minor). The tonic chord
-  // settles it: the last chord weighs most, then the first, then any other.
-  const TONIC_QUALITIES = { major: ['maj7', 'maj'], minor: ['m7', 'm', 'mMaj7'] }
-  const parsed = chords.map(c => {
-    const p = parseChord(c); if (!p) return null
-    const ci = getNoteIdx(p.root); if (ci === -1) return null
-    return { ci, group: chordQualityGroup(p.rest) }
-  })
-  function tonicBonus(root, mode) {
-    const isTonic = x => x && x.ci === root && TONIC_QUALITIES[mode].includes(x.group)
-    if (isTonic(parsed[parsed.length - 1])) return 0.75
-    if (isTonic(parsed[0])) return 0.5
-    if (parsed.some(isTonic)) return 0.25
-    return 0
-  }
-  let best = null, bestScore = -1
-  for (let root = 0; root < 12; root++) {
-    for (const [mode, scale] of [['major', MAJOR_SCALE], ['minor', MINOR_SCALE]]) {
-      let score = 0
-      for (const x of parsed) {
-        if (!x) continue
-        const deg = (x.ci - root + 12) % 12
-        score += qualityMatch(x.group, scale[deg].q)
-      }
-      score += tonicBonus(root, mode)
-      if (score > bestScore) { bestScore = score; best = { root, mode } }
-    }
-  }
-  if (!best || bestScore < 1) return null
-  const rootName = best.mode === 'major' ? ROOT_NAMES[best.root] : MINOR_KEY_NAMES[best.root]
-  return { root: rootName, mode: best.mode, score: bestScore,
-    label: best.mode === 'major' ? `${rootName} maggiore` : `${rootName} minore` }
 }

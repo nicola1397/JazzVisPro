@@ -81,6 +81,19 @@
     </div>
 
     <div class="jd-section-label">
+      <span>{{ t('ep.direction') }}</span>
+      <span class="jd-section-rule"></span>
+    </div>
+
+    <div class="jd-modes" style="padding: 0 20px 20px;">
+      <label v-for="d in DIRECTIONS" :key="d" class="jd-mode" :class="{ on: direction === d }">
+        <input type="radio" name="iet-direction" :value="d" v-model="direction" @change="resetGame" class="hidden-radio">
+        <span class="jd-mode-dot" aria-hidden="true"></span>
+        <span class="jd-mode-text">{{ t(d === 'chord' ? 'iet.together' : 'ep.dir-' + d) }}</span>
+      </label>
+    </div>
+
+    <div class="jd-section-label">
       <span>{{ t('et.history') }}</span>
       <span class="jd-section-rule"></span>
     </div>
@@ -103,11 +116,12 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useAudioStore } from '../stores/audio.js'
 import { useAppStore } from '../stores/app.js'
 import { useI18n } from '../composables/useI18n.js'
 import { usePracticeStore } from '../stores/practice.js'
+import { readStorage, writeStorage } from '../composables/useLocalStorage.js'
 
 const audio    = useAudioStore()
 const appStore = useAppStore()
@@ -135,6 +149,12 @@ const NAMES_EN = {
 
 // ── State ─────────────────────────────────────────────────────────────────────
 const difficulty        = ref('easy')
+// up and down: the notes one after the other; chord: the two notes together, the hardest to tell apart
+const DIRECTIONS        = ['up', 'down', 'both', 'chord']
+const direction         = ref(readStorage('jazzVizIntervalDirection', 'up'))
+if (!DIRECTIONS.includes(direction.value)) direction.value = 'up'
+watch(direction, v => writeStorage('jazzVizIntervalDirection', v))
+const goesDown          = ref(false)    // this question
 const phase             = ref('idle')   // 'idle' | 'listening' | 'answered'
 const currentSemitones  = ref(0)
 const answeredSemitones = ref(null)
@@ -199,22 +219,19 @@ function randomItem(arr) { return arr[Math.floor(Math.random() * arr.length)] }
 async function scheduleIntervalPlay(root, semi) {
   await audio.init()
   const rootNoteIdx = root
+  const together = () => audio.playChord(semi === 0 ? [0] : [0, semi], rootNoteIdx, 0, 1.2, 0.4, 'Electric Piano', 4)
+  if (direction.value === 'chord' && !answered.value) return together()
   const topNoteIdx  = (root + semi) % 12
   const topOctave   = 4 + Math.floor((root + semi) / 12)   // above the root even past B
 
-  // 1) Play root
-  audio.playChord([0], rootNoteIdx, 0, 0.8, 0.25, 'Electric Piano', 4)
+  const low  = () => audio.playChord([0], rootNoteIdx, 0, 0.8, 0.25, 'Electric Piano', 4)
+  const high = () => audio.playChord([0], topNoteIdx, 0, 0.8, 0.25, 'Electric Piano', topOctave)
 
-  // 2) After 800ms: top note
-  const t1 = setTimeout(() => {
-    audio.playChord([0], topNoteIdx, 0, 0.8, 0.25, 'Electric Piano', topOctave)
-  }, 800)
-
-  // 3) After 1700ms: both together
-  const t2 = setTimeout(() => {
-    const harmonicTones = semi === 0 ? [0] : [0, semi]
-    audio.playChord(harmonicTones, rootNoteIdx, 0, 0.8, 0.4, 'Electric Piano', 4)
-  }, 1700)
+  // One note, the other, then both together
+  const [first, second] = goesDown.value ? [high, low] : [low, high]
+  first()
+  const t1 = setTimeout(second, 800)
+  const t2 = setTimeout(together, 1700)
 
   playTimers.push(t1, t2)
 }
@@ -231,6 +248,7 @@ async function playInterval() {
   const pool = POOLS[difficulty.value]
   currentSemitones.value  = practice.pickWeighted('ear-intervals', pool)
   currentRoot.value       = Math.floor(Math.random() * 12)
+  goesDown.value          = direction.value === 'down' || (direction.value === 'both' && Math.random() < 0.5)
   answered.value          = false
   answeredSemitones.value = null
   phase.value             = 'listening'
@@ -270,7 +288,7 @@ function answerInterval(semi) {
   rawStats.value.push({ semi: currentSemitones.value, correct: isCorrect })
   saveStats()
 
-  setTimeout(() => scheduleIntervalPlay(currentRoot.value, currentSemitones.value), 400)
+  playTimers.push(setTimeout(() => scheduleIntervalPlay(currentRoot.value, currentSemitones.value), 400))
 }
 
 function resetGame() {
@@ -292,6 +310,7 @@ function clearHistory() {
 }
 
 onMounted(() => { loadStats() })
+onUnmounted(clearTimers)
 </script>
 
 <style scoped>

@@ -50,10 +50,11 @@ I passi completati e le medaglie restano salvati; le risposte compaiono in Progr
 
 ### 🎹 Allenamento e orecchio
 - **Accordi a orecchio** e **Intervalli a orecchio**: Moduli per sviluppare l'orecchio riconoscendo qualità di accordi e distanze intervallari, con statistiche persistenti.
+- **Progressioni a orecchio**: Riconosci all'ascolto le progressioni più comuni (II-V-I maggiore e minore, turnaround, blues e altre) in tre livelli, in tonalità sempre diverse; dopo la risposta vedi gli accordi, cosa ascoltare e puoi riascoltarla.
 - **Armonia funzionale**: Nuovo modulo interattivo per allenare il riconoscimento dei gradi romani e delle funzioni tonali (II-V-I, ecc.).
 - **Scale a tempo**: Qualsiasi scala su 1 o 2 ottave, col metronomo, a semiminime, crome, terzine o semicrome. Misura di quanti millisecondi ogni nota è in anticipo o in ritardo e aumenta il tempo dopo ogni giro pulito. Include la calibrazione della latenza della chitarra, usata anche in Sui cambi.
 - **Ripeti a orecchio**: L'app suona un intervallo, una frase (maggiore, dorica, misolidia, pentatonica, blues) o un arpeggio e tu lo ripeti sulla chitarra o sul manico, dalla nota indicata o da qualsiasi nota. Alla fine mostra una diteggiatura numerata.
-- **Metronomo e groove**: Metronomo evoluto con supporto per **Poliritmi** (due pattern simultanei) e **Ghost Notes** (dinamiche accentate o piano).
+- **Metronomo e groove**: Metronomo evoluto con supporto per **Poliritmi** (due pattern simultanei) e **Ghost Notes** (dinamiche accentate o piano), con battute da 2 a 7 tempi.
 - **Trova la nota**: Un gioco interattivo per memorizzare la posizione delle note sulla tastiera.
 - **Triadi e rivolti**: Trova triadi maggiori, minori, diminuite, aumentate e sus, singoli rivolti in posizione stretta o il ciclo dei tre rivolti lungo il manico, con le diteggiature sui gruppi di tre corde.
 - **Settime e drop**: Accordi di settima (maj7, 7, m7, m7b5, dim7, m(maj7), 7sus4) in posizione stretta, drop 2 e drop 3, con la nota scelta al basso e il ciclo dei rivolti lungo il manico.
@@ -65,10 +66,10 @@ I passi completati e le medaglie restano salvati; le risposte compaiono in Progr
 - **Progressi**: Storico di tutte le risposte con tempo di pratica, precisione, giorni di fila, punti da ripassare per ogni esercizio e mappa degli errori sul manico. Gli esercizi ripropongono più spesso ciò che sbagli.
 
 ### 🎼 Improvvisazione e Composizione
-- **Suona con la base** (Play Along): Riproduttore di progressioni con **accompagnamento intelligente** (Walking Bass e Swing Drums generati algoritmicamente in tempo reale).
-- **Sui cambi**: Base con walking bass, batteria swing e accordi su qualsiasi brano del Real Book. Esercizi a tempo: note guida (terza/settima su ogni accordo, anche tenute), arpeggi, note di approccio (cromatiche ed enclosure) e assolo libero con analisi di ogni nota (nota dell'accordo, tensione, nota fuori).
+- **Suona con la base** (Play Along): Riproduttore di progressioni con **accompagnamento intelligente** (Walking Bass e Swing Drums generati algoritmicamente in tempo reale). Gli accordi si muovono il meno possibile da uno all'altro, come li suona un accompagnatore, e la scala proposta per ognuno tiene conto della tonalità del brano. Con **Tonalità** il brano passa per tutte e 12 le tonalità, una per giro.
+- **Sui cambi**: Base con walking bass, batteria swing e accordi su qualsiasi brano del Real Book. Esercizi a tempo: note guida (terza/settima su ogni accordo, anche tenute), arpeggi, note di approccio (cromatiche ed enclosure) e assolo libero con analisi di ogni nota (nota dell'accordo, tensione, nota fuori). Anche qui ogni giro può passare alla tonalità successiva, per quarte o per semitoni.
 - **Costruisci lick** (Lick Builder): Crea i tuoi fraseggi nota dopo nota, esportali in tablatura e studiali con lo **Speed Trainer** integrato.
-- **Real Book**: Un database di standard jazz con visualizzazione degli accordi e integrazione diretta con Suona con la base. Per ogni brano c'è un percorso di studio in cinque tappe (suonarci sopra, note guida, arpeggi, note di approccio, assolo libero) che si spuntano da sole quando completi bene l'esercizio.
+- **Real Book**: Un database di standard jazz con visualizzazione degli accordi e integrazione diretta con Suona con la base. Si possono importare brani e playlist di iReal Pro (link `irealb://` o file HTML): solo gli accordi, con ritornelli, finali e coda già scritti per esteso. Per ogni brano c'è un percorso di studio in cinque tappe (suonarci sopra, note guida, arpeggi, note di approccio, assolo libero) che si spuntano da sole quando completi bene l'esercizio.
 
 ### 🧠 Armonia e Teoria
 - **Importa progressione**: Incolla una progressione (es. `| Dm7 G7 | Cmaj7 |`), ne rileva la tonalità, assegna a ogni accordo la scala adatta allo stile scelto (jazz, blues, pop) e la apre nel Player.
@@ -85,7 +86,7 @@ I passi completati e le medaglie restano salvati; le risposte compaiono in Progr
 - **App installabile** (manifest e icone): dal browser si aggiunge alla schermata Home o al desktop
   e si apre a tutto schermo, con scorciatoie ad Accordatore, Metronomo e Percorso guidato.
 - **Funziona offline** dopo la prima visita: un service worker (`public/sw.js`) tiene una copia di
-  pagina, codice, libreria audio, diteggiature e font; le pagine prendono la versione nuova quando
+  tutte le pagine, della libreria audio, del pianoforte, delle diteggiature e dei font; le pagine prendono la versione nuova quando
   c'è rete.
 - **Schermo sempre acceso** mentre suonano la base, il metronomo, Sui cambi o Scale a tempo (dove il
   browser lo permette), così il telefono sul leggio non si spegne a metà brano.
@@ -95,7 +96,7 @@ I passi completati e le medaglie restano salvati; le risposte compaiono in Progr
 
 ## Caratteristiche Tecniche
 - Realizzato con **Vue.js 3** e **Vite** per una reattività estrema.
-- Motore audio avanzato basato su **Tone.js** con sintesi sonora e campionamento.
+- Motore audio avanzato basato su **Tone.js** con sintesi sonora e campionamento. Il suono "Grand Piano" usa campioni del Salamander Grand Piano di Alexander Holm (licenza CC BY 3.0, in `public/audio/piano`).
 - Interfaccia adattiva da desktop a telefono (anche in orizzontale): il manico si adatta alla larghezza dello schermo (intero su desktop, laptop e tablet; tasti 0-12 sul telefono) e alla sua altezza; negli allenamenti domanda, punteggio e pulsanti stanno in una barra subito sopra il manico e restano visibili insieme a lui mentre si scorrono le impostazioni; sul manico si risponde toccando l'intera casella del tasto.
 - Supporto multilingua completo (Italiano/Inglese).
 

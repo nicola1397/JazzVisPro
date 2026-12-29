@@ -70,11 +70,14 @@
         </div>
 
         <div style="display:flex; gap:12px; align-items:center; margin-bottom:15px; flex-wrap:wrap;">
-          <select class="jd-select" :value="subdivCountA" @change="onSubdivChange('A', $event.target.value)" style="max-width: 180px;">
-            <option value="4">{{ t('gt.quarters') }}</option>
-            <option value="8">{{ t('gt.eighths') }}</option>
-            <option value="16">{{ t('gt.sixteenths') }}</option>
-            <option value="12">{{ t('gt.triplets') }}</option>
+          <select class="jd-select" :value="beats" @change="setGrid(+$event.target.value, perBeat)" :aria-label="t('gt.beats')" style="max-width: 130px;">
+            <option v-for="n in [2, 3, 4, 5, 6, 7]" :key="n" :value="n">{{ n }}/4</option>
+          </select>
+          <select class="jd-select" :value="perBeat" @change="setGrid(beats, +$event.target.value)" :aria-label="t('label.pattern') + ' A'" style="max-width: 180px;">
+            <option value="1">{{ t('gt.quarters') }}</option>
+            <option value="2">{{ t('gt.eighths') }}</option>
+            <option value="4">{{ t('gt.sixteenths') }}</option>
+            <option value="3">{{ t('gt.triplets') }}</option>
           </select>
           <button class="jd-toolbtn" @click="applyPreset('A','downbeats')">{{ t('gt.preset-down') }}</button>
           <button class="jd-toolbtn jd-toolbtn--reset" @click="clearPattern('A')">{{ t('gt.preset-reset') }}</button>
@@ -214,10 +217,12 @@ useWakeLock(() => isPlaying.value)   // screen stays on while the metronome runs
 const isPolyrhythm  = ref(false)
 
 // ── Pattern A State ───────────────────────────────────────────────────────────
-const subdivCountA = ref(8)
+const beats        = ref(4)      // quarter notes in the bar
+const perBeat      = ref(2)      // cells in each of them
+const subdivCountA = computed(() => beats.value * perBeat.value)
 const currentStepA = ref(0)
 const patternA     = ref(Array.from({ length: 8 }, (_, i) => i === 0 ? 1 : 0))
-const barSizeA     = computed(() => Math.max(1, subdivCountA.value / 4))
+const barSizeA     = perBeat
 
 // ── Pattern B State ───────────────────────────────────────────────────────────
 const subdivCountB = ref(3)
@@ -232,19 +237,27 @@ function cycleCell(target, i) {
   p.value[i] = (p.value[i] + 1) % 3
 }
 
+function setGrid(newBeats, newPerBeat) {
+  const kept = patternA.value, was = perBeat.value
+  const at = audioStore.context?.currentTime
+  if (isPlaying.value && at) {                 // the bar in course ends here: the new one starts on the next beat
+    const beat = barDur / beats.value
+    segStart += Math.ceil((at + LOOK_AHEAD - segStart) / beat) * beat
+    barA = stepA = barB = stepB = 0
+  }
+  beats.value = newBeats
+  perBeat.value = newPerBeat
+  barDur = barSeconds()
+  // the accents stay where they are when only the length of the bar changes
+  patternA.value = Array.from({ length: newBeats * newPerBeat }, (_, i) => (newPerBeat === was ? kept[i] ?? 0 : +(i === 0)))
+}
+
 function onSubdivChange(target, val) {
   const n = parseInt(val)
-  if (target === 'A') {
-    if (n === subdivCountA.value) return
-    subdivCountA.value = n
-    patternA.value = Array(n).fill(0)
-    patternA.value[0] = 1
-  } else {
-    if (n === subdivCountB.value) return
-    subdivCountB.value = n
-    patternB.value = Array(n).fill(0)
-    patternB.value[0] = 1
-  }
+  if (n === subdivCountB.value) return
+  subdivCountB.value = n
+  patternB.value = Array(n).fill(0)
+  patternB.value[0] = 1
 }
 
 function applyPreset(target, name) {
@@ -263,14 +276,14 @@ const WORLD_PATTERNS = {
   clave32: [0, 3, 6, 10, 12],
   clave23: [2, 4, 8, 11, 14],
   rumba:   [0, 3, 7, 10, 12],
-  samba:   [0, 4, 6, 10, 12, 14],
-  baiao:   [0, 6, 8, 11, 14],
+  samba:   [0, 2, 5, 7, 9, 12, 14],     // teleco-teco
+  baiao:   [0, 3, 6, 8, 11, 14],
   bossa:   [0, 3, 6, 10, 13],
 }
 function applyWorldPreset(name) {
   const cells = WORLD_PATTERNS[name]
   if (!cells) return
-  subdivCountA.value = 16
+  setGrid(4, 4)
   const p = Array(16).fill(0)
   cells.forEach(c => { if (c < 16) p[c] = 1 })
   patternA.value = p
@@ -292,7 +305,7 @@ function clearPattern(target) {
 
 // ── Scheduler ─────────────────────────────────────────────────────────────────
 let rafId          = null
-// Both patterns share one bar clock (4 beats), so a polyrhythm stays aligned even when the tempo
+// Both patterns share one bar clock, so a polyrhythm stays aligned even when the tempo
 // changes: an event's time is segStart + (bar + step / cells) * barDur.
 let segStart = 0
 let barDur   = 0
@@ -300,7 +313,7 @@ let barA = 0, stepA = 0
 let barB = 0, stepB = 0
 const LOOK_AHEAD   = 0.1
 
-const barSeconds = () => 4 * 60 / bpm.value
+const barSeconds = () => beats.value * 60 / bpm.value
 const eventTime = (bar, step, cells) => segStart + (bar + step / cells) * barDur
 
 // Change tempo at audio time `at`, keeping the musical position unchanged
@@ -331,7 +344,7 @@ function scheduler() {
     const state = patternA.value[stepA]
     if (state && t > ctx.currentTime - 0.02) {   // skip events missed while the tab was hidden
       const mult = state === 2 ? 0.35 : 1.0 // ghost note
-      audioStore.playClick(t, stepA % barSizeA.value === 0, volume.value, soundName.value, mult)
+      audioStore.playClick(t, stepA === 0, volume.value, soundName.value, mult)
     }
     showStep('A', stepA, t, ctx)
     if (++stepA >= subdivCountA.value) {
@@ -401,8 +414,7 @@ watch(bpm, () => {
   if (isPlaying.value && ctx) retime(ctx.currentTime)
 })
 
-// Changing the number of cells restarts that layer at the next bar line
-watch(subdivCountA, () => { if (isPlaying.value && stepA > 0) { barA++; stepA = 0 } })
+// Changing the number of cells restarts the second layer at the next bar line
 watch(subdivCountB, () => { if (isPlaying.value && stepB > 0) { barB++; stepB = 0 } })
 // Turning the second layer on mid-groove: start it on the next bar line
 watch(isPolyrhythm, on => { if (on && isPlaying.value) { barB = barA + 1; stepB = 0 } })

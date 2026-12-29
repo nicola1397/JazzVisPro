@@ -285,9 +285,11 @@ function playPos(p) {
 }
 
 // A clicked note that is not an answer: show its name for a moment.
+let peeks = 0
 function peek(p) {
   paint(p, { color: '#ede8df', label: noteLabel(p) })
-  later(redraw, 900)
+  const mine = ++peeks                       // only the last one clears: an earlier timer would take away a new note
+  later(() => { if (mine === peeks) redraw() }, 900)
 }
 
 // ── Steps ────────────────────────────────────────────────────────────────────

@@ -58,8 +58,8 @@
             <!-- Col: Key -->
             <div class="nav-group span-2 span-m-3 span-s-12">
               <span class="explorer-label">{{ t('label.key') }}</span>
-              <select class="jd-select" :value="NOTES[appStore.rootIdx] ?? appStore.root" @change="appStore.setRoot($event.target.value)">
-                <option v-for="n in NOTES" :key="n" :value="n">{{ n }}</option>
+              <select class="jd-select" :value="ROOT_NAMES[appStore.rootIdx] ?? appStore.root" @change="appStore.setRoot($event.target.value)">
+                <option v-for="n in ROOT_NAMES" :key="n" :value="n">{{ n }}</option>
               </select>
             </div>
             <!-- Col: Scale -->
@@ -67,7 +67,7 @@
               <span class="explorer-label">{{ t('label.scale') }}</span>
               <select class="jd-select" :value="appStore.scaleName"
                 @change="appStore.setScaleName($event.target.value)">
-                <option v-for="name in scaleKeys" :key="name" :value="name">{{ name }}</option>
+                <option v-for="name in scaleKeys" :key="name" :value="name">{{ scaleText(name) }}</option>
               </select>
             </div>
 
@@ -88,6 +88,8 @@
             <div class="nav-group span-2 span-m-3 span-s-12">
               <span class="explorer-label">{{ t('label.accidentals') }}</span>
               <div class="pill-group">
+                <button class="pill-btn" :class="{ active: appStore.accidental === 'auto' }" :title="t('opt.auto-names')"
+                  @click="appStore.setAccidental('auto')">Auto</button>
                 <button class="pill-btn" :class="{ active: appStore.accidental === '#' }"
                   @click="appStore.setAccidental('#')">#</button>
                 <button class="pill-btn" :class="{ active: appStore.accidental === 'b' }"
@@ -196,11 +198,11 @@ import { toast } from '../composables/useToast.js'
 import { computed, ref } from 'vue'
 import { useAppStore } from '../stores/app.js'
 import { useI18n } from '../composables/useI18n.js'
-import { NOTES, SCALES, TUNINGS } from '../utils/theory.js'
+import { ROOT_NAMES, SCALES, TUNINGS } from '../utils/theory.js'
 
 const appStore = useAppStore()
 const snaps = useSnapshotsStore()
-const { t } = useI18n()
+const { t, scaleText } = useI18n()
 
 const snapshotSaved = ref(false)
 

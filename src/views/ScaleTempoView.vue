@@ -75,7 +75,7 @@
         <div class="sc-setting">
           <span class="jd-feel-label">{{ t('sc.scale') }}</span>
           <select class="jd-feel-select" v-model="settings.scale" :disabled="running">
-            <option v-for="name in scaleNames" :key="name" :value="name">{{ name }}</option>
+            <option v-for="name in scaleNames" :key="name" :value="name">{{ scaleText(name) }}</option>
           </select>
         </div>
         <div class="sc-setting">
@@ -96,6 +96,12 @@
           <select class="jd-feel-select" v-model="settings.direction" :disabled="running">
             <option value="up">{{ t('ep.dir-up') }}</option>
             <option value="updown">{{ t('sc.updown') }}</option>
+          </select>
+        </div>
+        <div class="sc-setting">
+          <span class="jd-feel-label">{{ t('sc.pattern') }}</span>
+          <select class="jd-feel-select" v-model="settings.pattern" :disabled="running">
+            <option v-for="p in PATTERNS" :key="p" :value="p">{{ t('sc.pattern-' + p) }}</option>
           </select>
         </div>
         <div class="sc-setting">
@@ -151,9 +157,10 @@ import { usePracticeStore } from '../stores/practice.js'
 import { useI18n }       from '../composables/useI18n.js'
 import { useGuitarInput } from '../composables/useGuitarInput.js'
 import { audioTimeToPerf } from '../composables/useBackingTrack.js'
+import { countIn } from '../utils/groove.js'
 import { readStorage, writeStorage } from '../composables/useLocalStorage.js'
 import { getInputLatency, setInputLatency } from '../utils/latency.js'
-import { SCALES, INTERVAL_COLORS, degreeShort, getAbsoluteNote } from '../utils/theory.js'
+import { ROOT_NAMES, SCALES, INTERVAL_COLORS, degreeShort, getAbsoluteNote, namesInScale } from '../utils/theory.js'
 import { stringName, zoneName, inZone, positionsOfMidi, pickOne, allPositions } from '../utils/fretRefs.js'
 import { useFretboardPick, setMark, clearMarks } from '../composables/useFretboardMarks.js'
 import GuitarInputPanel  from '../components/shared/GuitarInputPanel.vue'
@@ -163,19 +170,20 @@ import PracticeModes     from '../components/shared/PracticeModes.vue'
 const appStore = useAppStore()
 const audio    = useAudioStore()
 const practice = usePracticeStore()
-const { t }    = useI18n()
+const { t, scaleText } = useI18n()
 const guitar   = useGuitarInput({ onNote: ({ midi, time }) => onNote({ midi, rawTime: time, time: time - latency.value }) })
 const fmt = (key, ...args) => args.reduce((s, v, i) => s.replace(`{${i}}`, v), t(key))
 
 const STORAGE_KEY = 'jazzVizScaleTempo'
 const CHART_H = 120
-const COUNT_IN = 4
 const scaleNames = Object.keys(SCALES)
+const PATTERNS = ['steps', 'thirds', 'fours']    // 1 2 3 4…, 1 3 2 4…, 1 2 3 4 2 3 4 5…
 
 // reference: the scale in one position (root at a given string and fret, every note in a zone)
-const defaults = { scale: 'Ionio (Maj7)', root: 0, octaves: 1, direction: 'updown', sub: 2, bpm: 70, speedUp: true, targetBpm: 140, step: 4, reference: false }
+const defaults = { scale: 'Ionio (Maj7)', root: 0, octaves: 1, direction: 'updown', pattern: 'steps', sub: 2, bpm: 70, speedUp: true, targetBpm: 140, step: 4, reference: false }
 const settings = reactive({ ...defaults, ...(readStorage(STORAGE_KEY, {}) || {}) })
 if (!SCALES[settings.scale]) settings.scale = defaults.scale
+if (!PATTERNS.includes(settings.pattern)) settings.pattern = defaults.pattern
 
 const latency    = ref(getInputLatency())
 const running    = ref(false)
@@ -194,6 +202,7 @@ let wrongNotes = 0
 let firstBeat = 0                 // performance time of the first note's beat
 let subMs = 0
 let timer = null, endTimer = null, nextBeatTime = 0, beatsScheduled = 0, totalBeats = 0
+let countTimers = []
 let calibrating = false, calibBeats = [], calibNotes = []
 
 // never tighter than what the detection can measure
@@ -206,10 +215,12 @@ const xOf = i => timing.value.length < 2 ? 50 : 2 + (i * 96) / (timing.value.len
 const yOf = ms => CHART_H / 2 - (Math.max(-chartRange.value, Math.min(chartRange.value, ms)) / chartRange.value) * (CHART_H / 2 - 8)
 const timingAria = computed(() => timing.value.map(p => `${p.name} ${deltaText(p.delta)}`).join(', '))
 
-const scaleTitle = computed(() => `${appStore.currentNotes[rootPc.value]} ${settings.scale}`)
+const names = computed(() => (appStore.accidental === 'auto' ? namesInScale(ROOT_NAMES[rootPc.value], settings.scale) : appStore.currentNotes))
+const scaleTitle = computed(() => `${names.value[rootPc.value]} ${scaleText(settings.scale)}`)
 const scaleSub = computed(() => [
   `${settings.octaves} ${settings.octaves === 1 ? t('sc.octave') : t('sc.octaves-word')}`,
   settings.direction === 'up' ? t('ep.dir-up') : t('sc.updown'),
+  ...(settings.pattern !== 'steps' ? [t('sc.pattern-' + settings.pattern)] : []),
   t(`sc.sub-${settings.sub}`),
   `${settings.bpm} bpm`,
   ...(position.value ? [fmt('pm.q-position', zoneName(position.value.zone, appStore.lang), stringName(position.value.root.s, appStore.lang))] : []),
@@ -252,10 +263,18 @@ function buildSequence() {
   const up = []
   for (let o = 0; o < settings.octaves; o++) ivs.forEach(iv => up.push(iv + 12 * o))
   up.push(12 * settings.octaves)
-  const all = settings.direction === 'updown' ? [...up, ...up.slice(0, -1).reverse()] : up
+  // a pattern starts on each degree in turn and stays inside the octaves, so it ends on the root
+  const run = notes => {
+    if (settings.pattern === 'steps') return notes
+    const shape = settings.pattern === 'thirds' ? [0, 2] : [0, 1, 2, 3]
+    const last = shape[shape.length - 1]
+    return notes.slice(0, notes.length - last).flatMap((_, i) => shape.map(k => notes[i + k]))
+  }
+  const down = run([...up].reverse()), rise = run(up)
+  const all = settings.direction === 'updown' ? [...rise, ...(rise[rise.length - 1] === down[0] ? down.slice(1) : down)] : rise
   return all.map(iv => {
     const pc = (rootPc.value + iv) % 12
-    return { pc, iv, label: degreeShort(iv % 12, ivs), name: appStore.currentNotes[pc], state: '', delta: null, ideal: 0 }
+    return { pc, iv, label: degreeShort(iv % 12, ivs), name: names.value[pc], state: '', delta: null, ideal: 0 }
   })
 }
 
@@ -291,16 +310,19 @@ function startClock(beats, onFirstBeat) {
   const beatS = 60 / settings.bpm
   nextBeatTime = Tone.now() + 0.15
   beatsScheduled = 0
-  totalBeats = COUNT_IN + beats
-  countLeft.value = COUNT_IN
+  const count = countIn('4/4', settings.bpm)
+  totalBeats = count.units + beats
+  countLeft.value = 0
   const tick = () => {
     while (nextBeatTime < Tone.now() + 0.15 && beatsScheduled < totalBeats) {
       const i = beatsScheduled++
-      const counting = i < COUNT_IN
-      audio.playClick(nextBeatTime, counting ? i === 0 : (i - COUNT_IN) % 4 === 0, counting ? 0.7 : 0.5, 'Click')
+      const counting = i < count.units
+      const said = counting ? count.events.find(e => e.at === i) : null      // "one . two . one two three four"
+      if (said) audio.playClick(nextBeatTime, said.level === 3, 0.7, 'Click')
+      else if (!counting) audio.playClick(nextBeatTime, (i - count.units) % 4 === 0, 0.5, 'Click')
       const perf = audioTimeToPerf(nextBeatTime)
-      if (i === COUNT_IN) onFirstBeat(perf)
-      if (counting) setTimeout(() => { countLeft.value = COUNT_IN - 1 - i }, Math.max(0, perf - performance.now()))
+      if (i === count.units) onFirstBeat(perf)
+      if (said || i === count.units) countTimers.push(setTimeout(() => { countLeft.value = said ? said.label : 0 }, Math.max(0, perf - performance.now())))
       nextBeatTime += beatS
     }
   }
@@ -310,6 +332,7 @@ function startClock(beats, onFirstBeat) {
 
 function stopClock() {
   clearInterval(timer); timer = null
+  countTimers.forEach(clearTimeout); countTimers = []
   clearTimeout(endTimer); endTimer = null
   countLeft.value = 0
 }
@@ -365,7 +388,7 @@ function onNote({ midi, time, rawTime, fret }) {
   } else {
     wrongNotes++                           // a wrong note in this note's place: go on
     slot.state = 'wrong'
-    statusText.value = t('sc.wrong').replace('{0}', appStore.currentNotes[pc]).replace('{1}', slot.name)
+    statusText.value = t('sc.wrong').replace('{0}', names.value[pc]).replace('{1}', slot.name)
   }
   step.value++
   if (step.value >= seq.value.length) return finish()
@@ -449,7 +472,7 @@ async function onNoteClick({ f, midi }) {
 }
 
 watch(settings, () => writeStorage(STORAGE_KEY, { ...settings }), { deep: true })
-watch(() => [settings.scale, settings.root, settings.octaves, settings.direction, settings.reference], () => {
+watch(() => [settings.scale, settings.root, settings.octaves, settings.direction, settings.pattern, settings.reference], () => {
   if (running.value) return
   rootPc.value = settings.root >= 0 ? settings.root : rootPc.value
   seq.value = buildSequence()

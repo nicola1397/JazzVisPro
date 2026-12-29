@@ -4,7 +4,7 @@
   <div class="ksc">
     <button type="button" class="ksc-chip" aria-haspopup="dialog" :aria-expanded="open" @click="open = true">
       <span class="ksc-key">{{ NOTES[appStore.rootIdx] ?? appStore.root }}</span>
-      <span class="ksc-scale">{{ appStore.scaleName }}</span>
+      <span class="ksc-scale">{{ scaleText(appStore.scaleName) }}</span>
       <span class="ksc-tuning">{{ appStore.tuningName }}</span>
       <span class="ksc-edit">{{ t('ksc.change') }}</span>
     </button>
@@ -33,7 +33,7 @@ import { NOTES } from '../../utils/theory.js'
 import FretboardControls from './FretboardControls.vue'
 
 const appStore = useAppStore()
-const { t } = useI18n()
+const { t, scaleText } = useI18n()
 const open = ref(false)
 const closeBtn = ref(null)
 watch(open, v => { if (v) nextTick(() => closeBtn.value?.focus()) })

@@ -169,19 +169,20 @@
 <script setup>
 import { downloadBackup, readBackup, restoreBackup } from '../utils/backup.js'
 import { toast } from '../composables/useToast.js'
+import { EAR_PROGRESSIONS } from '../utils/earProgressions.js'
 import { EXERCISES as EXERCISE_CATALOG } from '../utils/exerciseCatalog.js'
 import { confirmDialog } from '../composables/useToast.js'
 import { ref, reactive, computed } from 'vue'
 import { useAppStore } from '../stores/app.js'
 import { usePracticeStore, practiceMsByDay, streakDays, dayKey } from '../stores/practice.js'
 import { useI18n } from '../composables/useI18n.js'
-import { INTERVAL_COLORS, INTERVAL_DEGREES, getPitchClass } from '../utils/theory.js'
+import { INTERVAL_DEGREES, getPitchClass } from '../utils/theory.js'
 import { lessonTitle } from '../utils/fretboardLessons.js'
 import { stepTitle } from '../course/index.js'
 
 const appStore = useAppStore()
 const practice = usePracticeStore()
-const { t } = useI18n()
+const { t, scaleText } = useI18n()
 
 const DAY_MS = 86400e3
 const DAYS_SHOWN = 14
@@ -195,14 +196,15 @@ const ITEM_NAMES = {
   'lessons': k => lessonTitle(k, appStore.lang),
   'note-finder': k => appStore.currentNotes[+k],
   'interval-learner': k => (INTERVAL_DEGREES[parseInt(k)] || k) + (k.endsWith('d') ? ' ↓' : ''),
-  'grade-learner': k => INTERVAL_COLORS[+k]?.short || k,
+  'grade-learner': k => INTERVAL_DEGREES[+k] || k,
   'triads': chordItem,
   'sevenths': chordItem,
   'ear-chords': k => k,
   'ear-intervals': k => (appStore.lang === 'it' ? INTERVALS_IT : INTERVALS_EN)[+k] || `${k}`,
+  'ear-progressions': k => EAR_PROGRESSIONS[k]?.name[appStore.lang] ?? k,
   'ear-playback': playbackItem,
   'changes': k => `${t('ch.mode-' + k.split(':')[0])} · ${t('ch.group-' + k.split(':')[1])}`,
-  'scale-tempo': k => k,
+  'scale-tempo': k => scaleText(k),
   'functional-harmony': k => k,
   'quiz': k => t('quiz.cat.' + k),
   'course': k => stepTitle(k, appStore.lang),

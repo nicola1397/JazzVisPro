@@ -38,7 +38,7 @@
 
 <script setup>
 import { computed, watch, onMounted } from 'vue'
-import { useRoute }          from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAppStore }       from './stores/app.js'
 import { usePlaybackStore }  from './stores/playback.js'
 import { useAudioStore }     from './stores/audio.js'
@@ -51,6 +51,7 @@ import FretboardLegend  from './components/fretboard/FretboardLegend.vue'
 import ToastHost        from './components/shared/ToastHost.vue'
 import QuickSearch      from './components/shared/QuickSearch.vue'
 import KeyScaleChip     from './components/fretboard/KeyScaleChip.vue'
+import { toast }        from './composables/useToast.js'
 import { recordVisit }  from './composables/useRecentPages.js'
 import { fretboard }    from './composables/useFretboardMarks.js'
 
@@ -65,6 +66,18 @@ const showLegend    = computed(() => route.meta?.legend === true)
 const gameMode      = computed(() => route.meta?.game || '')
 // Exercises (and the Player, which you watch while it plays) keep the fretboard in view.
 const onStage       = computed(() => (!!gameMode.value || !!route.meta?.stage) && showFretboard.value)
+
+// The file of a page did not arrive (no connection, or a newer version replaced it): the app is loaded
+// again on that page, once; if it still does not arrive, a message says so.
+useRouter().onError((err, to) => {
+  if (!/import|preload|module|fetch/i.test(err?.message || '')) return
+  let last = Date.now()
+  try { last = +sessionStorage.getItem('jv_retry_page') || 0; sessionStorage.setItem('jv_retry_page', Date.now()) } catch {}
+  if (navigator.onLine && Date.now() - last > 15000) {
+    window.location.hash = '#' + to.fullPath
+    window.location.reload()
+  } else toast(t('err.page-load'), { type: 'error', timeout: 6000 })
+})
 
 // The page scrolls inside .main-content, which the router does not reset: without this a
 // new view opens at the previous view's scroll offset. Views that only change a param

@@ -34,7 +34,7 @@ function intervalTask(fromStrings, offset, semis) {
       return {
         semi, key: `iv:${offset}:${semi}`,
         prompt: T(
-          `Dalla fondamentale sulla ${strIt(s)} trova la <strong>${INTERVAL_NAMES.it[semi]}</strong> sulla ${strIt(s2)}`,
+          `Dalla fondamentale sulla ${strIt(s)} trova ${semi === 12 ? "l'" : 'la '}<strong>${INTERVAL_NAMES.it[semi]}</strong> sulla ${strIt(s2)}`,
           `From the root on the ${strEn(s)} find the <strong>${INTERVAL_NAMES.en[semi]}</strong> on the ${strEn(s2)}`),
         from: 0, to: 13, focus: [s, s2], labels: 'degree',
         dots: [rootDot(s, f)],

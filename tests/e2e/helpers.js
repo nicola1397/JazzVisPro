@@ -18,6 +18,7 @@ export function collectErrors(page) {
 
 export async function open(page, path) {
   await page.goto('/#' + path, { waitUntil: 'networkidle' })
+  await page.locator('.main-content').waitFor()      // the page itself, however busy the computer is
   await page.waitForTimeout(250)
 }
 

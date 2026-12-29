@@ -27,7 +27,7 @@
 
           <div class="jd-grid-fixed-6 cf-note-grid" style="justify-items:center; margin-bottom:20px; padding: 10px 0;">
             <button
-              v-for="(note, idx) in NOTES"
+              v-for="(note, idx) in appStore.currentNotes"
               :key="note"
               class="cf-note-btn"
               :class="{ selected: selectedNotes.has(idx) }"
@@ -66,6 +66,7 @@
               <div v-if="expandedIdx === idx" class="cf-diagram-panel open">
                 <div v-if="!loaded" class="cf-panel-msg">{{ t('cf.loading') }}</div>
                 <div v-else style="padding: 15px;">
+                  <p v-if="appStore.tuningName !== 'E Standard'" class="jd-section-hint">{{ t('msg.standard-diagrams') }}</p>
                   <div v-if="diagramsFor(m.root, TYPE_MAP[m.type] ?? m.type).length" class="cf-diagrams">
                     <div v-for="(d, di) in diagramsFor(m.root, TYPE_MAP[m.type] ?? m.type)" :key="di" class="chord-diagram-wrap">
                       <div v-html="renderSVG(d.frets, d.fingers, d.baseFret)"></div>
@@ -139,6 +140,7 @@
                 <div v-if="!loaded" class="cf-panel-msg">{{ t('cf.loading') }}</div>
                 <div v-else style="padding: 15px;">
                   <div class="cf-panel-title">{{ t('cf.voicings').replace('{0}', pretty(r.rootName + r.type)) }}</div>
+                  <p v-if="appStore.tuningName !== 'E Standard'" class="jd-section-hint">{{ t('msg.standard-diagrams') }}</p>
                   <div v-if="diagramsFor(r.root, r.lib).length" class="cf-diagrams">
                     <div
                       v-for="(d, di) in diagramsFor(r.root, r.lib)" :key="di"
@@ -173,7 +175,7 @@ import { useAppStore } from '../stores/app.js'
 import { useI18n } from '../composables/useI18n.js'
 import { useChordLibrary } from '../composables/useChordLibrary.js'
 import { readStorage, writeStorage } from '../composables/useLocalStorage.js'
-import { NOTES, NOTES_FLAT, ROOT_NAMES, INTERVAL_COLORS, spellChord, getAbsoluteNote } from '../utils/theory.js'
+import { NOTES, ROOT_NAMES, INTERVAL_COLORS, spellChord, getAbsoluteNote } from '../utils/theory.js'
 import { identifyChord, parseTab, formatTab } from '../utils/chordIdentify.js'
 import { pretty } from '../course/theory.js'
 import NeckDiagram from '../components/course/NeckDiagram.vue'
@@ -294,7 +296,7 @@ const played = computed(() => playedIdx.value.map(i => {
   const r = reading.value
   return {
     i, pc,
-    name: r ? r.names.get(pc) : (appStore.accidental === 'b' ? NOTES_FLAT : NOTES)[pc],
+    name: r ? r.names.get(pc) : appStore.currentNotes[pc],
     deg: r ? r.labels.get(pc) : '',
   }
 }))

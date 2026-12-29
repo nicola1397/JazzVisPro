@@ -36,7 +36,7 @@ import { computed, ref } from 'vue'
 import { useRoute }  from 'vue-router'
 import { useAppStore } from '../../stores/app.js'
 import { STRINGS, FRETS } from '../../utils/constants.js'
-import { INTERVAL_COLORS, degreeShort, getPitchClass, getAbsoluteNote } from '../../utils/theory.js'
+import { INTERVAL_COLORS, chordOfScale, degreeShort, getPitchClass, getAbsoluteNote } from '../../utils/theory.js'
 import { fretboard, markStyle } from '../../composables/useFretboardMarks.js'
 import { useI18n } from '../../composables/useI18n.js'
 import { positionName } from '../../utils/fretRefs.js'
@@ -48,8 +48,6 @@ const emit = defineEmits(['noteClick'])
 
 const appStore = useAppStore()
 const route    = useRoute()
-
-const ARP_INTERVALS = [0, 3, 4, 7, 10, 11]
 
 // Part of the neck on screen (setting "frets"): only outside the exercises, whose targets
 // can be anywhere. The fret width is recomputed for the frets shown.
@@ -76,6 +74,7 @@ const boardState = computed(() => {
   const grid = []
   const tuning = appStore.currentTuning
   const scale = new Set(appStore.currentScale)
+  const arpeggio = chordOfScale(appStore.currentScale)
   const rootIdx = Number(appStore.rootIdx)
   const mode = appStore.explorerMode
   const cagedSet = appStore.cagedHighlightSet
@@ -85,8 +84,7 @@ const boardState = computed(() => {
   const soloArp = appStore.soloArp
   const hideUnused = appStore.hideUnused
   const notation = appStore.notation
-  const accidental = appStore.accidental
-  const currentNotes = appStore.currentNotes
+  const currentNotes = appStore.boardNotes
   
   const add9 = appStore.add9
   const add11 = appStore.add11
@@ -106,7 +104,7 @@ const boardState = computed(() => {
       const isManual = manualSet.has(posKey)
       const isLegend = legendSet.has(interval)
 
-      const inArp = inScale && (ARP_INTERVALS.includes(interval) ||
+      const inArp = inScale && (arpeggio.includes(interval) ||
         (add9 && interval === 2) ||
         (add11 && interval === 5) ||
         (add13 && interval === 9))
@@ -219,7 +217,7 @@ function announce() {
   const p = cursor.value
   const name = positionName(p, appStore.lang)
   // in the exercises the note is not said: it would give the answer away
-  cursorText.value = isGameMode.value ? name : `${name} · ${appStore.currentNotes[boardState.value[p.s][p.f].nIdx]}`
+  cursorText.value = isGameMode.value ? name : `${name} · ${appStore.boardNotes[boardState.value[p.s][p.f].nIdx]}`
 }
 function onFocus() {
   const { lo, hi } = fretRange()

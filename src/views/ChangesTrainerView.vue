@@ -22,11 +22,12 @@
         <div v-if="backing.countIn.value > 0" class="ch-count">{{ backing.countIn.value }}</div>
         <template v-else-if="nowEvent">
           <div class="ch-chord">{{ nowEvent.symbol }}</div>
-          <div v-if="settings.hints" class="ch-target">{{ targetText(nowEvent) }}</div>
+          <div v-if="settings.hints && nowEvent.info" class="ch-target">{{ targetText(nowEvent) }}</div>
           <div class="ch-next" v-if="nextEvent">{{ t('ch.next') }}: {{ nextEvent.symbol }}</div>
         </template>
         <div v-else class="ch-idle">{{ statusText }}</div>
         <div v-if="zone" class="ch-zone">{{ fmt('pm.q-zone', zoneName(zone, appStore.lang)) }}</div>
+        <div v-if="cycling" class="ch-zone ch-key">{{ fmt('kc.now', keyText(keyOf(turn)), keyText(keyOf(turn + 1))) }}</div>
         </div>
 
         <template #actions>
@@ -88,7 +89,10 @@
         <div class="ch-setting">
           <span class="jd-feel-label">{{ t('ch.song') }}</span>
           <select class="jd-feel-select" v-model="settings.song">
-            <option v-for="s in STANDARDS" :key="s.title" :value="s.title">{{ s.title }}</option>
+            <option v-for="s in STANDARDS" :key="s.title" :value="songId(s)">{{ s.title }}</option>
+            <optgroup v-if="importedSongs.length" :label="t('rb.cat-imported')">
+              <option v-for="s in importedSongs" :key="s.id" :value="s.id">{{ s.title }}</option>
+            </optgroup>
           </select>
         </div>
         <div class="ch-setting">
@@ -118,9 +122,20 @@
         </div>
         <div class="ch-setting">
           <span class="jd-feel-label">{{ t('ch.loops') }}</span>
-          <select class="jd-feel-select" v-model.number="settings.loops">
+          <select v-if="!cycling" class="jd-feel-select" v-model.number="settings.loops">
             <option :value="1">1×</option><option :value="2">2×</option><option :value="4">4×</option>
             <option :value="0">{{ t('ch.loops-endless') }}</option>
+          </select>
+          <select v-else class="jd-feel-select" :value="settings.loops ? 12 : 0" @change="settings.loops = +$event.target.value ? defaults.loops : 0">
+            <option :value="12">12×</option>
+            <option :value="0">{{ t('ch.loops-endless') }}</option>
+          </select>
+        </div>
+        <div class="ch-setting">
+          <span class="jd-feel-label">{{ t('kc.label') }}</span>
+          <select class="jd-feel-select" v-model="settings.keys" :aria-label="t('kc.label')">
+            <option value="off">{{ t('kc.off') }}</option>
+            <option v-for="(_, k) in KEY_CYCLES" :key="k" :value="k">{{ t('kc.' + k) }}</option>
           </select>
         </div>
         <div class="ch-setting">
@@ -160,10 +175,14 @@ import { useI18n } from '../composables/useI18n.js'
 import { useGuitarInput, midiToName } from '../composables/useGuitarInput.js'
 import { useBackingTrack } from '../composables/useBackingTrack.js'
 import { readStorage, writeStorage } from '../composables/useLocalStorage.js'
-import { STANDARDS, parseChart, classifyNote } from '../utils/standards.js'
+import { NO_CHORD, STANDARDS, parseForm, classifyNote } from '../utils/standards.js'
+import { findSong, importedSongs, songId } from '../utils/songbook.js'
 import { setStepDone } from '../utils/studyPath.js'
 import { getInputLatency } from '../utils/latency.js'
-import { INTERVAL_COLORS } from '../utils/theory.js'
+import { INTERVAL_COLORS, spellAbove, spellChord } from '../utils/theory.js'
+import { KEY_CYCLES, chordMover, cycleKey, keyText, parseKey, plainName } from '../utils/transpose.js'
+import { parseChord } from '../utils/chordParser.js'
+import { detectKey } from '../utils/harmony.js'
 import { zoneName, randomZone, inZone, playableInZone, paintArea, allPositions } from '../utils/fretRefs.js'
 import { useFretboardPick, setMarks, clearMarks } from '../composables/useFretboardMarks.js'
 import GuitarInputPanel from '../components/shared/GuitarInputPanel.vue'
@@ -187,16 +206,30 @@ const EARLY_MS = 120          // a note this early still counts for the next cho
 const STORAGE_KEY = 'jazzVizChangesTrainer'
 
 // reference: each run gives a zone of 5 frets to play in
-const defaults = { song: 'ii-V-I in C', mode: 'guide', guide: 'both', approach: 'chromatic', bpm: 90, loops: 2, bass: true, drums: true, comp: true, hints: true, reference: false }
+const defaults = { song: 'ii-V-I in C', mode: 'guide', guide: 'both', approach: 'chromatic', bpm: 90, loops: 2, bass: true, drums: true, comp: true, hints: true, reference: false, keys: 'off' }
 const settings = reactive({ ...defaults, ...(readStorage(STORAGE_KEY, {}) || {}) })
-if (!STANDARDS.some(s => s.title === settings.song)) settings.song = defaults.song
+if (!findSong(settings.song)) settings.song = defaults.song
 if (!MODES.includes(settings.mode)) settings.mode = defaults.mode
+if (!KEY_CYCLES[settings.keys]) settings.keys = 'off'
 // Opened from the Real Book study path: /changes-trainer?song=...&mode=...
-if (route.query.song && STANDARDS.some(s => s.title === route.query.song)) settings.song = route.query.song
+if (route.query.song && findSong(route.query.song)) settings.song = route.query.song
 if (route.query.mode && MODES.includes(route.query.mode)) settings.mode = route.query.mode
 
-const song = computed(() => STANDARDS.find(s => s.title === settings.song))
-const bars = computed(() => parseChart(song.value.chords))
+const song = computed(() => findSong(settings.song) || findSong(defaults.song))
+
+// Through the keys: every time round is in the next one
+const turn = ref(0)              // which time round is on screen
+const cycling = computed(() => settings.keys !== 'off')
+const written = computed(() => parseForm(song.value.chords))
+const homeKey = computed(() => parseKey(song.value.key) || detectKey(written.value.flatMap(b => b.chords.map(c => c.symbol))) || parseKey('C'))
+const keyOf = n => cycleKey(homeKey.value, settings.keys, n)
+function formOf(n) {
+  if (!cycling.value || !n) return written.value
+  const move = chordMover(homeKey.value, keyOf(n))
+  return written.value.map(b => ({ ...b, chords: b.chords.map(c => (c.symbol === NO_CHORD ? c : { ...c, symbol: move(c.symbol) })) }))
+}
+const form = computed(() => formOf(turn.value))
+const bars = computed(() => form.value.map(b => b.chords.map(c => c.symbol)))
 
 // Per chord event: { result: null|'ok'|'wrong'|'missed'|'held', notes: [{ midi, time, kind, label }], progress, why }
 const results = reactive(new Map())
@@ -211,12 +244,15 @@ const nextEvent = computed(() => {
   if (!ev) return null
   const flat = bars.value.flatMap((bar, b) => bar.map((symbol, i) => ({ symbol, bar: b, index: i })))
   const k = flat.findIndex(x => x.bar === ev.bar && x.index === ev.index)
-  return flat[(k + 1) % flat.length]
+  return flat[k + 1] || { symbol: formOf(turn.value + 1)[0].chords[0].symbol }
 })
 
 const pcOf = m => ((m % 12) + 12) % 12
 const noteName = m => midiToName(m, appStore.currentNotes)
-const pcName = pc => appStore.currentNotes[pc]
+// Notes of a chord by the names it gives them: the third of Gm7 is Bb, not A#
+const toneNames = (ev, list) => spellChord(parseChord(ev.symbol).root, ev.info.tones.map(x => x.iv))
+  .filter((_, i) => list.some(x => x.iv === ev.info.tones[i].iv)).map(plainName)
+const toneName = (ev, x) => toneNames(ev, [x])[0] ?? appStore.currentNotes[x.pc]
 
 // ── What each mode asks for ────────────────────────────────────────────────────
 function guideTargets(ev) {
@@ -224,23 +260,26 @@ function guideTargets(ev) {
   return settings.guide === '3' ? [g[0]] : settings.guide === '7' ? [g[1]] : g
 }
 
+// one note per beat; a chord can also last half a beat, in 2/2 or with many chords in a bar
+const notesAsked = ev => Math.max(1, Math.round(ev.beats))
 function arpeggioNotes(ev) {
   const tones = ev.info.tones
-  return Array.from({ length: ev.beats }, (_, i) => tones[i % tones.length])
+  return Array.from({ length: notesAsked(ev) }, (_, i) => tones[i % tones.length])
 }
 
 function targetText(ev) {
-  const names = list => list.map(x => `${pcName(x.pc)} (${x.label})`)
+  const names = list => list.map(x => `${toneName(ev, x)} (${x.label})`)
   if (settings.mode === 'guide') return t('ch.play').replace('{0}', names(guideTargets(ev)).join(` ${t('ch.or')} `))
-  if (settings.mode === 'arpeggio') return t('ch.play').replace('{0}', arpeggioNotes(ev).map(x => pcName(x.pc)).join(' – '))
+  if (settings.mode === 'arpeggio') return t('ch.play').replace('{0}', arpeggioNotes(ev).map(x => toneName(ev, x)).join(' – '))
   if (settings.mode === 'approach') {
     const tg = ev.info.guide[0]
-    const above = pcName((tg.pc + 1) % 12), below = pcName((tg.pc + 11) % 12)
+    const name = toneName(ev, tg)
+    const above = plainName(spellAbove(name, 1, 1)), below = plainName(spellAbove(name, 11, 6))
     return settings.approach === 'chromatic'
-      ? t('ch.approach-hint').replace('{0}', `${pcName(tg.pc)} (${tg.label})`).replace('{1}', `${below} ${t('ch.or')} ${above}`)
-      : t('ch.enclosure-hint').replace('{0}', `${pcName(tg.pc)} (${tg.label})`)
+      ? t('ch.approach-hint').replace('{0}', `${name} (${tg.label})`).replace('{1}', `${below} ${t('ch.or')} ${above}`)
+      : t('ch.enclosure-hint').replace('{0}', `${name} (${tg.label})`)
   }
-  return t('ch.chord-tones').replace('{0}', ev.info.tones.map(x => pcName(x.pc)).join(' '))
+  return t('ch.chord-tones').replace('{0}', ev.info.tones.map(x => toneName(ev, x)).join(' '))
 }
 
 // ── Judging ───────────────────────────────────────────────────────────────────
@@ -284,7 +323,7 @@ function onNote({ midi, time = performance.now(), pos = null }) {
     const want = arpeggioNotes(ev)[r.progress]
     if (want.pc === note.pc) {
       r.progress++
-      if (r.progress === ev.beats) settle(ev, 'ok')
+      if (r.progress === notesAsked(ev)) settle(ev, 'ok')
       else guitar.allowRepeat(arpeggioNotes(ev)[r.progress].pc)
     } else settle(ev, 'wrong', noteName(midi))
   } else if (settings.mode === 'approach') {
@@ -319,6 +358,7 @@ function closeWindow(ev) {
 }
 
 function onChord(ev) {
+  if (cycling.value && ev.loop <= lastTurn()) turn.value = ev.loop
   paintHints(ev)
   // the next chord may ask again for a note heard just now (a common tone)
   if (settings.mode === 'guide') guideTargets(ev).forEach(x => guitar.allowRepeat(x.pc))
@@ -329,10 +369,11 @@ function onChord(ev) {
 }
 
 // ── Chart cells ───────────────────────────────────────────────────────────────
-// The latest pass over each chord is shown.
+// The latest pass over each chord is shown; through the keys, only the one in this key.
+const inView = ev => !cycling.value || ev.loop === turn.value
 function lastEvent(b, i) {
   const list = backing.events.value
-  for (let k = list.length - 1; k >= 0; k--) if (list[k].bar === b && list[k].index === i) return list[k]
+  for (let k = list.length - 1; k >= 0; k--) if (list[k].bar === b && list[k].index === i && inView(list[k])) return list[k]
   return null
 }
 
@@ -351,7 +392,7 @@ function cellResult(b, i) {
   const ev = lastEvent(b, i)
   const r = ev && results.get(ev.id)
   if (!r || !r.result) {
-    if (r && settings.mode === 'arpeggio' && r.progress) return `${r.progress}/${ev.beats}`
+    if (r && settings.mode === 'arpeggio' && r.progress) return `${r.progress}/${notesAsked(ev)}`
     return ''
   }
   if (r.result === 'ok') return '✓ ' + r.notes.slice(0, 4).map(n => noteName(n.midi)).join(' ')
@@ -361,7 +402,7 @@ function cellResult(b, i) {
 }
 
 function cellNotes(b, i) {
-  const list = backing.events.value.filter(e => e.bar === b && e.index === i)
+  const list = backing.events.value.filter(e => e.bar === b && e.index === i && inView(e))
   return list.flatMap(e => results.get(e.id)?.notes || []).slice(-6)
 }
 
@@ -415,6 +456,8 @@ function paintHints(ev) {
 }
 
 // ── Transport ─────────────────────────────────────────────────────────────────
+const loopsAsked = () => (cycling.value && settings.loops ? 12 : settings.loops)
+const lastTurn = () => (loopsAsked() ? loopsAsked() - 1 : Infinity)
 function toggle() {
   if (backing.playing.value) return stopRun()
   results.clear()
@@ -422,8 +465,9 @@ function toggle() {
   checkTimers.forEach(clearTimeout); checkTimers = []
   statusText.value = t('ch.status')
   zone.value = settings.reference ? randomZone() : null
+  turn.value = 0
   backing.start({
-    bars: bars.value, bpm: Math.max(40, Math.min(260, settings.bpm || 90)), loops: settings.loops,
+    bars: cycling.value ? formOf : form.value, feel: song.value.feel || (song.value.playback === 'Bossa' ? 'bossa' : 'swing'), bpm: Math.max(40, Math.min(260, settings.bpm || 90)), loops: loopsAsked(),
     bass: settings.bass, drums: settings.drums, comp: settings.comp,
     onChord, onEnd: () => finishRun(),
   })
@@ -444,7 +488,7 @@ function finishRun() {
   } else {
     const { ok, total } = judged.value
     statusText.value = total ? t('ch.done').replace('{0}', ok).replace('{1}', total) : t('ch.status')
-    if (total >= bars.value.length && ok / total >= 0.8) {
+    if (total >= form.value.filter(b => b.chords.some(c => c.symbol !== NO_CHORD)).length && ok / total >= 0.8) {
       setStepDone(settings.song, settings.mode)
       statusText.value += ' ' + t('ch.step-done')
     }
@@ -455,9 +499,10 @@ async function onNoteClick({ s, f, midi }) {
   onNote({ midi, time: performance.now(), pos: { s, f } })
 }
 
+watch(nowEvent, ev => { if (ev && !ev.info) clearBoard() })      // N.C.: nothing to show on the neck
 watch(settings, () => writeStorage(STORAGE_KEY, { ...settings }), { deep: true })
 watch(() => settings.reference, on => { if (!on && !backing.playing.value) zone.value = null })
-watch(() => [settings.song, settings.mode], () => { if (backing.playing.value) stopRun(); results.clear() })
+watch(() => [settings.song, settings.mode, settings.keys], () => { if (backing.playing.value) stopRun(); results.clear(); turn.value = 0 })
 
 useFretboardPick(onNoteClick)
 onUnmounted(() => checkTimers.forEach(clearTimeout))

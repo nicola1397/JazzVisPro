@@ -14,7 +14,23 @@
     <!-- Fonts: linked here (not @import-ed from the app CSS) so they download in parallel -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
+    <!-- media="print" until loaded: the app does not wait for them, however slow the connection -->
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
+    <script>
+      // One of the files of the app did not arrive: try once more, then say so instead of staying blank.
+      window.addEventListener('error', function (e) {
+        if (!e.target || e.target.tagName !== 'SCRIPT' || e.target.type !== 'module') return
+        var last = 0
+        try { last = +sessionStorage.getItem('jv_retry') || 0; sessionStorage.setItem('jv_retry', Date.now()) } catch (_) { last = Date.now() }
+        if (Date.now() - last > 15000) { location.reload(); return }
+        var show = function () {
+          document.getElementById('app').innerHTML = '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font-family:sans-serif;color:#ede8df;background:#0e0d0b">'
+            + '<p>L\'app non si è caricata: controlla la connessione.<br>The app did not load: check your connection.</p>'
+            + '<button type="button" onclick="location.reload()" style="padding:12px 20px;border:0;border-radius:8px;background:#ffd60a;color:#0e0d0b;font-size:16px">Riprova · Retry</button></div>'
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show()
+      }, true)
+    </script>
     <!-- Tone.js is no longer loaded here: src/audio/tone.js fetches it in the background -->
   </head>
   <body>

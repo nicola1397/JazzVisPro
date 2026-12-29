@@ -2372,7 +2372,7 @@ input[type="range"]::-moz-range-thumb {
 @media (max-height: 820px) and (min-width: 769px) { :root { --string-h: 33px; } }
 @media (max-height: 520px) { :root { --string-h: 25px; --nav-h: 46px; } }
 
-.navbar { height: var(--nav-h); }
+.navbar { height: var(--nav-h); flex-wrap: nowrap; }
 .string { height: var(--string-h); }
 .note-circle {
   width: var(--note-size);

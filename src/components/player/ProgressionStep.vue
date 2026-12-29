@@ -16,15 +16,15 @@
         <div class="row gx-2 gy-2 align-items-center">
           <div class="col-4 col-sm-2 col-lg-1">
             <div class="nav-group"><label>{{ t('label.key') }}</label>
-              <select :value="step.root" @change="$emit('update','root',$event.target.value)">
-                <option v-for="n in NOTES" :key="n" :value="n">{{ n }}</option>
+              <select :value="ROOT_NAMES[getNoteIdx(step.root)] ?? step.root" @change="$emit('update','root',$event.target.value)">
+                <option v-for="n in ROOT_NAMES" :key="n" :value="n">{{ n }}</option>
               </select>
             </div>
           </div>
           <div class="col-8 col-sm-10 col-lg-4">
             <div class="nav-group"><label>{{ t('label.scale') }}</label>
               <select :value="step.scale" @change="$emit('update','scale',$event.target.value)">
-                <option v-for="s in scaleKeys" :key="s" :value="s">{{ s }}</option>
+                <option v-for="s in scaleKeys" :key="s" :value="s">{{ scaleText(s) }}</option>
               </select>
             </div>
           </div>
@@ -77,13 +77,13 @@
 
 <script setup>
 import { computed } from 'vue'
-import { NOTES, SCALES } from '../../utils/theory.js'
+import { ROOT_NAMES, SCALES, getNoteIdx } from '../../utils/theory.js'
 import { useI18n } from '../../composables/useI18n.js'
 
 const props = defineProps({ step: Object, index: Number, active: Boolean })
 const emit  = defineEmits(['remove','update','select','reorder'])
 const scaleKeys = computed(() => Object.keys(SCALES))
-const { t } = useI18n()
+const { t, scaleText } = useI18n()
 
 let dragSrcIdx = null
 function onDragStart(e) {

@@ -31,7 +31,7 @@
             v-for="m in scales" :key="m.rootName + m.scale" type="button" class="cst-chip"
             :class="{ exact: m.exact }" :title="t('cst.open-scale')" @click="openScale(m)"
           >
-            <strong>{{ m.rootName }}</strong> {{ m.scale }}
+            <strong>{{ m.rootName }}</strong> {{ scaleText(m.scale) }}
             <span v-if="!m.exact" class="cst-extra">+ {{ m.extra.map(noteName).join(' ') }}</span>
           </button>
         </div>
@@ -80,7 +80,7 @@ import { getAbsoluteNote } from '../../utils/theory.js'
 import { playSound } from '../../course/sound.js'
 
 const appStore = useAppStore()
-const { t } = useI18n()
+const { t, scaleText } = useI18n()
 const FRET_LIST = Array.from({ length: FRETS + 1 }, (_, i) => i)
 const name = ref('')
 const fileInput = ref(null)
@@ -123,7 +123,7 @@ function openScale(m) {
   appStore.setRoot(m.rootName)
   appStore.setScaleName(m.scale)
   appStore.setExplorerMode('normal')
-  toast(t('cst.opened').replace('{s}', `${m.rootName} ${m.scale}`))
+  toast(t('cst.opened').replace('{s}', `${m.rootName} ${scaleText(m.scale)}`))
 }
 
 function save() {

@@ -8,14 +8,14 @@
     </div>
     <div class="nav-group">
       <label>{{ t('label.key') }}</label>
-      <select :value="NOTES[appStore.rootIdx] ?? appStore.root" @change="appStore.setRoot($event.target.value)">
-        <option v-for="n in NOTES" :key="n" :value="n">{{ n }}</option>
+      <select :value="ROOT_NAMES[appStore.rootIdx] ?? appStore.root" @change="appStore.setRoot($event.target.value)">
+        <option v-for="n in ROOT_NAMES" :key="n" :value="n">{{ n }}</option>
       </select>
     </div>
     <div class="nav-group">
       <label>{{ t('label.scale') }}</label>
       <select :value="appStore.scaleName" @change="appStore.setScaleName($event.target.value)">
-        <option v-for="name in scaleKeys" :key="name" :value="name">{{ name }}</option>
+        <option v-for="name in scaleKeys" :key="name" :value="name">{{ scaleText(name) }}</option>
       </select>
     </div>
     <div class="nav-group">
@@ -48,6 +48,7 @@
       <div class="nav-group">
         <label>{{ t('label.accidentals') }}</label>
         <select :value="appStore.accidental" @change="appStore.setAccidental($event.target.value)">
+          <option value="auto">{{ t('opt.auto-names') }}</option>
           <option value="#">{{ t('opt.sharp') }}</option>
           <option value="b">{{ t('opt.flat') }}</option>
         </select>
@@ -75,14 +76,14 @@
 import { computed } from 'vue'
 import { useAppStore, FRET_WINDOWS }   from '../../stores/app.js'
 import { useI18n }       from '../../composables/useI18n.js'
-import { NOTES, SCALES, TUNINGS } from '../../utils/theory.js'
+import { ROOT_NAMES, SCALES, TUNINGS } from '../../utils/theory.js'
 
 const props = defineProps({
   id: { type: String, default: 'default' }
 })
 
 const appStore   = useAppStore()
-const { t }      = useI18n()
+const { t, scaleText } = useI18n()
 const tuningKeys = computed(() => Object.keys(TUNINGS))
 const scaleKeys  = computed(() => Object.keys(SCALES))
 </script>

@@ -44,7 +44,7 @@ const { t } = useI18n()
 const custom = computed(() => appStore.explorerMode === 'custom')
 // Swatches go by interval from the key; in custom mode each one stands for its note.
 const pcOf = idx => (Number(appStore.rootIdx) + idx) % 12
-const noteName = idx => appStore.currentNotes[pcOf(idx)]
+const noteName = idx => appStore.boardNotes[pcOf(idx)]
 const pitchState = idx => appStore.customPitchState[pcOf(idx)]
 
 function pick(idx) {

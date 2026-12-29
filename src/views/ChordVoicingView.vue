@@ -84,7 +84,7 @@
             <!-- Cell 3: Scale Rec -->
             <div class="jd-grid-cell cell-scale" style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:10px;">
               <span class="jd-pitch-label" style="display:block; margin-bottom:4px; opacity:0.8; font-size:9px; color:var(--jd-improv); letter-spacing:2px; font-weight:700;">{{ t('cv.scale-rec') }}</span>
-              <strong style="color:#fff; font-family:var(--jd-display); font-style:italic; font-size:20px; letter-spacing:0.5px;">{{ chord.scale }}</strong>
+              <strong style="color:#fff; font-family:var(--jd-display); font-style:italic; font-size:20px; letter-spacing:0.5px;">{{ scaleText(chord.scale) }}</strong>
             </div>
 
             <!-- Cell 4: Description -->
@@ -106,6 +106,7 @@
     <div v-if="!loaded" class="jd-empty-state" style="padding:30px;">{{ t('label.loading-library') }}</div>
     <div v-else-if="!diagrams.length" class="jd-empty-state" style="padding:30px;">{{ t('label.no-voicings') }}</div>
     <div v-else class="chord-diagram-grid">
+      <p v-if="appStore.tuningName !== 'E Standard'" class="jd-section-hint" style="grid-column:1/-1;">{{ t('msg.standard-diagrams') }}</p>
       <div v-for="(d, i) in diagrams" :key="i" class="chord-diagram-wrap">
         <div class="chord-svg-container" v-html="renderSVG(d.frets, d.fingers, d.baseFret)"></div>
         <div class="chord-diagram-label">{{ d.label }}</div>
@@ -127,7 +128,7 @@ import { useChordLibrary } from '../composables/useChordLibrary.js'
 import { NOTES, ROOT_NAMES, INTERVAL_COLORS, getNoteIdx, spellChord, chordToneLabels } from '../utils/theory.js'
 
 const appStore = useAppStore()
-const { t } = useI18n()
+const { t, scaleText } = useI18n()
 const router = useRouter()
 const { load, loaded, getVoicings } = useChordLibrary()
 
@@ -200,7 +201,7 @@ const diagrams = computed(() => {
 })
 
 function loadOnFretboard() {
-  appStore.setRoot(NOTES[rootIdx.value])
+  appStore.setRoot(ROOT_NAMES[rootIdx.value])
   appStore.setScaleName(chord.value.scale)
   appStore.soloArp = true
   router.push('/explorer')

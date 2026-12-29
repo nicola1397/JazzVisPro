@@ -13,6 +13,7 @@ const EXERCISES = [
   { path: '/changes-trainer', prompt: '.ch-now', answer: '.fretboard-container' },
   { path: '/grade-learner', start: '.btn-add-step', prompt: '.jd-improv-banner', answer: '.circle-container' },
   { path: '/ear-training', start: '.jd-tbtn--play', prompt: '.jd-question-box', answer: '.jd-choices-grid' },
+  { path: '/ear-progressions', start: '.jd-tbtn--play', prompt: '.jd-question-box', answer: '.jd-choices-grid' },
   { path: '/interval-ear-training', start: '.jd-tbtn--play', prompt: '.jd-question-box', answer: '.jd-choices-grid' },
   { path: '/functional-harmony', start: '.fh-actions .jd-toolbtn', prompt: '.fh-prog', answer: '.fh-grid' },
   { path: '/lessons/naturals', start: '.ls-step--mirror', prompt: '.ls-status, .ls-dots', answer: '.fretboard-container' },

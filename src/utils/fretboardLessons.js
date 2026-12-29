@@ -732,8 +732,8 @@ export const LESSONS = [
           en: [3, 4, 5, 7, 10, 11, 12].map(iv => [`${DEGREE[iv]} · ${IV_NAME.en[iv].replace(/ \(.*\)$/, '')}:`, `${SHAPE_TEXT.en[iv]}.`]),
         },
         after: {
-          it: 'Con la tonica sulla 4ª o sulla 3ª corda le forme che arrivano alla 2ª corda si spostano di un tasto in avanti, come le ottave.',
-          en: 'With the root on the 4th or 3rd string, the shapes that reach the 2nd string move one fret higher, like the octaves.',
+          it: 'Con la tonica sulla 4ª o sulla 3ª corda le forme che arrivano alla 2ª corda o la attraversano si spostano di un tasto in avanti, come le ottave.',
+          en: 'With the root on the 4th or 3rd string, the shapes that reach or cross the 2nd string move one fret higher, like the octaves.',
         },
         marks: [at(6, 5, 'R', ROOT_COLOR), ...[3, 4, 5, 7, 10, 11, 12].map(iv => ivMark(6 - INTERVAL_SHAPES[iv][0], 5 + INTERVAL_SHAPES[iv][1], iv))] },
       { id: 'major-arp', type: 'mirror', guide: true,

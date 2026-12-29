@@ -81,6 +81,14 @@
       </label>
     </div>
 
+    <div class="jd-modes" style="padding: 0 20px 20px;">
+      <label class="jd-mode" :class="{ on: inversions }">
+        <input type="checkbox" v-model="inversions" class="hidden-radio">
+        <span class="jd-mode-dot" aria-hidden="true"></span>
+        <span class="jd-mode-text">{{ t('et.inversions') }}</span>
+      </label>
+    </div>
+
     <div class="jd-section-label">
       <span>{{ t('et.history') }}</span>
       <span class="jd-section-rule"></span>
@@ -104,11 +112,12 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useAudioStore } from '../stores/audio.js'
 import { useAppStore }   from '../stores/app.js'
 import { useI18n } from '../composables/useI18n.js'
 import { usePracticeStore } from '../stores/practice.js'
+import { readStorage, writeStorage } from '../composables/useLocalStorage.js'
 import { NOTES, ROOT_NAMES } from '../utils/theory.js'
 
 const audio = useAudioStore()
@@ -134,6 +143,9 @@ const INTERVALS = {
 
 // ── State ─────────────────────────────────────────────────────────────────────
 const difficulty    = ref('easy')
+const inversions    = ref(!!readStorage('jazzVizEarInversions', false))
+watch(inversions, v => writeStorage('jazzVizEarInversions', v))
+const voicing       = ref([])       // the notes played, above the root
 const phase         = ref('idle')   // 'idle' | 'listening' | 'answered'
 const currentChord  = ref(null)
 const currentRoot   = ref(null)
@@ -192,12 +204,22 @@ function setDifficulty(level) {
   resetGame()
 }
 
+// The chord's notes from the bass up: the lowest ones go up an octave for each inversion.
+// A dim7 is left alone (turned over, it is another dim7) and so is the altered voicing.
+function voice(chord) {
+  const tones = [...INTERVALS[chord]]
+  if (inversions.value && !['dim7', '7alt'].includes(chord)) {
+    for (let n = Math.floor(Math.random() * tones.length); n > 0; n--) tones.push(tones.shift() + 12)
+  }
+  return tones
+}
+
 async function playChord() {
   await audio.init()
   const types = CHORD_SETS[difficulty.value]
   currentRoot.value  = Math.floor(Math.random() * 12)
   currentChord.value = practice.pickWeighted('ear-chords', types)
-  const tones = INTERVALS[currentChord.value] || [0,4,7,10]
+  voicing.value = voice(currentChord.value)
 
   answered.value      = false
   answeredChord.value = null
@@ -205,14 +227,13 @@ async function playChord() {
   statusMsg.value     = ''
   lastCorrect.value   = false
 
-  audio.playChord(tones, currentRoot.value, 0, 1.5, 0.25, 'Electric Piano', 4)
+  audio.playChord(voicing.value, currentRoot.value, 0, 1.5, 0.25, 'Electric Piano', 4)
 }
 
 async function replayChord() {
   if (!currentChord.value) return
   await audio.init()
-  const tones = INTERVALS[currentChord.value] || [0,4,7,10]
-  audio.playChord(tones, currentRoot.value, 0, 1.5, 0.25, 'Electric Piano', 4)
+  audio.playChord(voicing.value, currentRoot.value, 0, 1.5, 0.25, 'Electric Piano', 4)
 }
 
 async function answer(type) {
@@ -239,9 +260,8 @@ async function answer(type) {
   if (rawStats.value.length > 200) rawStats.value.splice(0, rawStats.value.length - 200)
   saveStats()
 
-  const tones = INTERVALS[currentChord.value] || [0,4,7,10]
   await audio.init()
-  audio.playChord(tones, currentRoot.value, 0, 1.0, 0.25, 'Electric Piano', 4)
+  audio.playChord(voicing.value, currentRoot.value, 0, 1.0, 0.25, 'Electric Piano', 4)
 }
 
 function resetGame() {

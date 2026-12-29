@@ -2,7 +2,7 @@
 // Standard tuning only. String index s: 0 = high e (1st string) … 5 = low E (6th string),
 // the same order the main fretboard and tablature use.
 
-import { INTERVAL_COLORS, ROOT_NAMES, spellAbove } from '../utils/theory.js'
+import { INTERVAL_COLORS, ROOT_NAMES, getNoteIdx, spellAbove } from '../utils/theory.js'
 
 export const OPEN_MIDI = [64, 59, 55, 50, 45, 40]          // E4 B3 G3 D3 A2 E2
 export const STRING_LETTERS = ['e', 'B', 'G', 'D', 'A', 'E']
@@ -28,10 +28,7 @@ export const flatName  = pc => FLAT[mod12(pc)]
 export const pretty = name => String(name).replace(/([A-G])(#+|b+)/g, (m, letter, acc) => letter + acc.replace(/#/g, '♯').replace(/b/g, '♭'))
 
 export const KEY_NAMES = ROOT_NAMES                         // C Db D Eb E F F# G Ab A Bb B
-export const keyPc = name => {
-  const i = SHARP.indexOf(name)
-  return i >= 0 ? i : FLAT.indexOf(name)
-}
+export const keyPc = name => getNoteIdx(name)               // E# and Cb too: they are roots of F# major
 
 // Degree labels by semitone above the root (scale-degree style, as in "R-3-5-b7").
 export const DEGREE = ['R', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7']
@@ -186,6 +183,17 @@ export function cagedArpeggio(key, shape, intervals = TRIAD.major, minFret = 0) 
       if (want.has(semi)) dots.push(keyDot(key, s, f, { steps: steps[semi] }))
     }
   }
+  // Chord tones skipped between the lowest and the highest note: one fret outside the box.
+  const have = new Set(dots.map(d => midiAt(d.s, d.f)))
+  for (let m = Math.min(...have), top = Math.max(...have); m <= top; m++) {
+    const semi = mod12(m - keyPc(key))
+    if (!want.has(semi) || have.has(m)) continue
+    const below = positionsOfMidi(m, lo - 1, lo - 1).filter(d => d.f >= 0)
+    const above = positionsOfMidi(m, hi + 1, hi + 1)
+    const extra = def.stretch === 'down' ? (below[0] || above[0]) : (above[0] || below[0])
+    if (extra) { dots.push(keyDot(key, extra.s, extra.f, { steps: steps[semi], stretch: true })); have.add(m) }
+  }
+  dots.sort((a, b) => midiAt(a.s, a.f) - midiAt(b.s, b.f))
   return { p, lo, hi, dots }
 }
 

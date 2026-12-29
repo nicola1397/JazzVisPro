@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { readStorage, writeStorage } from '../composables/useLocalStorage.js'
-import { NOTES, NOTES_FLAT, SCALES, TUNINGS, INTERVAL_COLORS, CAGED_SHAPES_MAJOR, CAGED_SHAPES_MINOR, getNoteIdx, getPitchClass } from '../utils/theory.js'
+import { NOTES, NOTES_FLAT, ROOT_NAMES, SCALES, namesInScale, TUNINGS, INTERVAL_COLORS, CAGED_SHAPES_MAJOR, CAGED_SHAPES_MINOR, getNoteIdx, getPitchClass } from '../utils/theory.js'
 import { STRINGS, FRETS } from '../utils/constants.js'
 
 export function savedLang() {
@@ -23,7 +23,7 @@ export const useAppStore = defineStore('app', () => {
   const scaleName   = ref('Ionio (Maj7)')
   const tuningName  = ref('E Standard')
   const notation    = ref('interval')
-  const accidental  = ref('#')
+  const accidental  = ref('auto')     // 'auto': the names the key uses; '#' or 'b': always those
   const cagedShape  = ref('none')
   const hideUnused  = ref(false)
   const soloArp     = ref(false)
@@ -67,6 +67,7 @@ export const useAppStore = defineStore('app', () => {
     data.tuningName = tuningName.value
     data.notation   = notation.value
     data.accidental = accidental.value
+    data.accidentalChosen = true       // before 'auto' existed, '#' was only the default
     data.add9       = add9.value
     data.add11      = add11.value
     data.add13      = add13.value
@@ -91,7 +92,7 @@ export const useAppStore = defineStore('app', () => {
     if (data.scaleName)  scaleName.value  = data.scaleName
     if (data.tuningName) tuningName.value = data.tuningName
     if (data.notation)   notation.value   = data.notation
-    if (data.accidental) accidental.value = data.accidental
+    if (data.accidental && (data.accidentalChosen || data.accidental !== '#')) accidental.value = data.accidental
     if (data.add9 !== undefined)       add9.value       = data.add9
     if (data.add11 !== undefined)      add11.value      = data.add11
     if (data.add13 !== undefined)      add13.value      = data.add13
@@ -121,7 +122,9 @@ export const useAppStore = defineStore('app', () => {
     return [...raw]
   })
   const rootIdx       = computed(() => getNoteIdx(root.value))
-  const currentNotes  = computed(() => accidental.value === '#' ? NOTES : NOTES_FLAT)
+  // Note names out of any key, and on the neck in the key and scale shown
+  const currentNotes  = computed(() => ({ '#': NOTES, b: NOTES_FLAT })[accidental.value] || ROOT_NAMES)
+  const boardNotes    = computed(() => (accidental.value === 'auto' && rootIdx.value >= 0 && SCALES[scaleName.value] ? namesInScale(root.value, scaleName.value) : currentNotes.value))
 
   // ── Scale Properties ─────────────────────────────────────────────
   const scaleQuality = computed(() => {
@@ -145,7 +148,9 @@ export const useAppStore = defineStore('app', () => {
     return 'none'
   })
 
-  const isCagedCompatible = computed(() => scaleQuality.value !== 'none')
+  // The five shapes are grips of standard tuning (and of the same tuning a step lower)
+  const isStandardTuning  = computed(() => { const d = getPitchClass(currentTuning.value, 0, 0) - 4; return TUNINGS['E Standard'].every((pc, s) => (pc + d + 12) % 12 === getPitchClass(currentTuning.value, s, 0)) })
+  const isCagedCompatible = computed(() => scaleQuality.value !== 'none' && isStandardTuning.value)
 
   // ── CAGED highlight set ──────────────────────────────────────────
   const cagedHighlightSet = computed(() => {
@@ -255,6 +260,7 @@ export const useAppStore = defineStore('app', () => {
     const item = savedCustomScales.value.find(x => x.id === id)
     if (!item) return
     customScaleNotes.value = new Set(item.notes)
+    if (TUNINGS[item.tuning]) tuningName.value = item.tuning      // the same places are other notes in another tuning
     explorerMode.value = 'custom'
     scheduleSave()
   }
@@ -358,7 +364,7 @@ export const useAppStore = defineStore('app', () => {
     hideUnused, soloArp, add9, add11, add13,
     explorerMode, tunerMode, highlightedIntervals, manualNotes, customScaleNotes,
     lang, sidebarOpen, isLoaded,
-    currentTuning, currentScale, rootIdx, currentNotes, cagedHighlightSet,
+    currentTuning, currentScale, rootIdx, currentNotes, boardNotes, cagedHighlightSet,
     loadFromStorage, scheduleSave,
     toggleHighlightInterval, toggleManualNote, toggleCustomNote,
     clearCustomScale, resetFretboard,
@@ -369,6 +375,6 @@ export const useAppStore = defineStore('app', () => {
     leftHanded, fretWindow, clickSound, setLeftHanded, setFretWindow, setClickSound,
     setRoot, setScaleName, setTuningName, setTunerMode, setNotation, setAccidental,
     setCagedShape, setExplorerMode, toggleLang, toggleSidebar, closeSidebar,
-    scaleQuality, isCagedCompatible,
+    scaleQuality, isCagedCompatible, isStandardTuning,
   }
 })

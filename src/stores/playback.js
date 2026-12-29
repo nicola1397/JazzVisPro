@@ -1,12 +1,26 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useAudioStore } from './audio.js'
 import { useAppStore } from './app.js'
-import { NOTES, NOTES_FLAT, SCALES, getNoteIdx, spellAbove, chordToneSteps } from '../utils/theory.js'
-import { parseChord, getChordIntervals, getChordScale, PRESET_PROGRESSIONS, detectKey } from '../utils/chordParser.js'
+import { NOTES, NOTES_FLAT, SCALES, chordOfScale, getNoteIdx, namesInScale, spellAbove, chordToneSteps } from '../utils/theory.js'
+import { NO_CHORD, chordInfo, parseForm, splitBeats } from '../utils/standards.js'
+import { barsOfSteps, countIn, meterInfo, phrasesOf, planBar, sequencer, swingAt, unitSeconds, beatSeconds, velGain } from '../utils/groove.js'
+import { audioTimeToPerf } from '../composables/useBackingTrack.js'
+import { parseChord, getChordIntervals, PRESET_PROGRESSIONS } from '../utils/chordParser.js'
+import { chordScales, compVoicing, detectKey } from '../utils/harmony.js'
+import { KEY_CYCLES, chordMover, cycleKey, keyAt, keyText, noteMover, parseKey } from '../utils/transpose.js'
 import { readStorage, writeStorage } from '../composables/useLocalStorage.js'
 
-const DIATONIC_Q = { 0:'maj7', 1:'m7', 2:'m7', 3:'maj7', 4:'7', 5:'m7', 6:'m7b5' }
+const SEVENTH_CHORDS = { '4,7,11': 'maj7', '4,7,10': '7', '3,7,10': 'm7', '3,6,10': 'm7b5', '3,6,9': 'dim7', '3,7,11': 'mMaj7', '4,8,11': 'maj7#5', '4,8,10': '7#5', '4,6,10': '7b5', '4,7,9': '6', '3,7,9': 'm6' }
+
+// The seventh chord a scale builds on its degree k: in thirds when it has seven notes, otherwise
+// with the third, fifth and seventh found among its notes.
+function chordOnDegree(scale, k) {
+  const above = scale.map(x => (x - scale[k] + 12) % 12)
+  const first = (...list) => list.find(x => above.includes(x))
+  const stack = scale.length === 7 ? [2, 4, 6].map(n => above[(k + n) % 7]) : [first(4, 3), first(7, 6, 8), first(10, 11, 9)]
+  return SEVENTH_CHORDS[stack.join(',')] || (above.includes(4) ? '' : above.includes(3) ? 'm' : '5')
+}
 
 function emptyStep(index) {
   return {
@@ -19,6 +33,7 @@ function emptyStep(index) {
     chordName: '',
     chordIntervals: '',
     chordOctave: 4,
+    section: '',          // section mark of the chart (A, B...), on its first step
     selected: false,
   }
 }
@@ -29,6 +44,7 @@ export const usePlaybackStore = defineStore('playback', () => {
 
   // ── Progression state ─────────────────────────────────────────────
   const steps         = ref([])
+  const tuneKey       = ref(null)              // { root, mode } written on the chart; null: worked out from the chords
   const activeIndex   = ref(-1)
   const lastSelectedIndex = ref(-1)
 
@@ -55,163 +71,41 @@ export const usePlaybackStore = defineStore('playback', () => {
   const drumStyle       = ref('jazz')          // 'jazz' | 'bossa' | 'rock' | 'brushes' | 'latin' | 'funk' | 'shuffle'
   const bassVol         = ref(0.45)
   const drumVol         = ref(0.60)
-  const drumSwing       = ref(0.667)           // 0.50 = straight 8ths, 0.667 = triplet, 0.75 = hard shuffle
+  const swingSet        = ref(null)            // null: the swing follows style and tempo
+  const drumSwing       = computed({           // 0.50 = straight 8ths, 0.667 = triplet, 0.75 = hard shuffle
+    get: () => swingSet.value ?? swingAt(drumStyle.value, 60 / bpm.value),
+    set: v => { swingSet.value = v },
+  })
   const drumVar         = ref(0.25)             // 0..1 humanize amount + ghost-note probability
   const fillEvery       = ref(0)                // 0 = never, otherwise fill every N bars
 
-  // Defaults per style — used when style changes (the slider snaps to this value)
-  const DRUM_DEFAULT_SWING = {
-    jazz: 0.667, brushes: 0.667, shuffle: 0.72,
-    bossa: 0.5, rock: 0.5, latin: 0.5, funk: 0.55,
+  // ── The key, and the twelve keys one after the other ──────────────
+  const symbolOf = s => s.chordName || s.root
+  const symbols  = computed(() => steps.value.map(s => ({ symbol: symbolOf(s), beats: (s.bars || 1) * (s.beats || 4) })))
+  const homeKey  = computed(() => tuneKey.value || detectKey(symbols.value) || parseKey('C'))
+  const contextScales = computed(() => chordScales(symbols.value, { key: homeKey.value }))   // what each chord calls for in this tune
+  const keyCycle  = ref('off')                 // 'off' or one of KEY_CYCLES: every chorus in the next key
+  const turnShown = ref(0)                     // choruses played: the steps are shown in that key while it sounds
+  const keyShown  = computed(() => cycleKey(homeKey.value, keyCycle.value, turnShown.value))
+  const nextKey   = computed(() => (KEY_CYCLES[keyCycle.value] ? cycleKey(homeKey.value, keyCycle.value, turnShown.value + 1) : null))
+
+  // A step in another key. The steps themselves stay as written, so nothing has to be put back.
+  function _moved(step, to) {
+    const from = homeKey.value
+    if (from.root === to.root) return step
+    return { ...step, root: noteMover(from, to)(step.root), chordName: step.chordName ? chordMover(from, to)(step.chordName) : '' }
   }
-
-  // Humanize helpers
-  const _hum = (vol, vary) => vary > 0
-    ? Math.max(0.04, vol * (1 + (Math.random() - 0.5) * vary * 0.9)) // increased variance
-    : vol
-  const _maybe = p => Math.random() < p
-
-  // Bar counter for fills
-  let _barCount = 0
-
-  // Scheduling helper: ghost notes based on variation
-  const _ghost = (time, vol, vary) => {
-    if (vary > 0.1 && _maybe(vary * 0.4)) {
-      audio.playDrum('snare', time, _hum(vol * 0.25, vary))
-    }
-  }
-
-  // Walking-bass style functions (return 4 note indices per bar; -1 = silence)
-  function _bassNotes(rootIdx, ints, nextRoot) {
-    const has = n => ints.includes(n)
-    const fifth = (rootIdx + ([7, 6, 8].find(has) ?? 7)) % 12
-    const third = (rootIdx + ([4, 3, 5, 2].find(has) ?? 4)) % 12
-    const seventh = (rootIdx + ([11, 10, 9].find(has) ?? 0)) % 12
-    const approachBelow = (nextRoot - 1 + 12) % 12
-    switch (bassStyle.value) {
-      case 'two_feel': return [rootIdx, -1, fifth, -1]
-      case 'root_5':   return [rootIdx, fifth, rootIdx, fifth]
-      case 'pedal':    return [rootIdx, rootIdx, rootIdx, rootIdx]
-      case 'arpeggio': return [rootIdx, third, fifth, seventh]
-      case 'walking':
-      default:         return [rootIdx, third, fifth, approachBelow]
-    }
-  }
-
-  // Sub-beat scheduled drum patterns — each schedules multiple hits within one quarter
-  // using `time` (seconds, ctx.currentTime + offset) for sample-accurate timing.
-  //   beat:  0..3 (current quarter within bar)
-  //   dur:   seconds-per-quarter
-  //   time:  base time (sec) for this beat
-  //   swing: 0.50 → 0.75 ratio for the off-beat
-  function _playDrumFill(dur, time) {
-    const v = drumVol.value
-    const vary = drumVar.value
-    const step = dur / 4
-    for (let i = 0; i < 4; i++) {
-      const intensity = 0.5 + i * 0.15
-      audio.playDrum('snare', time + i * step, _hum(v * intensity, vary))
-    }
-    audio.playDrum('snare', time + 3.5 * step, _hum(v * 1.1, vary)) // accent
-    if (_maybe(0.7)) audio.playDrum('ride', time + dur * 0.95, _hum(v * 0.65, vary))
-  }
-
-  function _drumHit(beat, dur, time) {
-    const v = drumVol.value
-    const sw = drumSwing.value
-    const vary = drumVar.value
-    const ride  = (off, vol) => audio.playDrum('ride',  time + off, _hum(v * vol, vary))
-    const kick  = (off, vol) => audio.playDrum('snare', time + off, _hum(v * vol, vary))  // surrogate
-    const snare = (off, vol) => audio.playDrum('snare', time + off, _hum(v * vol, vary))
-
-    // Fill every N bars: when current beat is the last of a bar that crosses the fill threshold
-    if (fillEvery.value > 0 && beat === 3 && (_barCount % fillEvery.value === fillEvery.value - 1)) {
-      _playDrumFill(dur, time)
-      return
-    }
-
-    switch (drumStyle.value) {
-      case 'bossa':
-        // 8th-note hi-hat with bossa swing
-        ride(0,        0.35);
-        ride(dur*sw,   0.25);
-        // Bossa surdo: 1 + "and-of-2", 3 + "and-of-4"
-        if (beat === 0 || beat === 2) kick(0,         0.90)
-        if (beat === 1 || beat === 3) kick(dur*0.5,   0.75)
-        if (beat === 1 || beat === 3) snare(0,        0.40)
-        _ghost(time + dur*0.25, v, vary)
-        _ghost(time + dur*0.75, v, vary)
-        break
-      case 'rock':
-        ride(0,        0.50);
-        ride(dur*sw,   0.40);
-        if (beat === 0 || beat === 2) kick(0, 1.0)
-        if (beat === 1 || beat === 3) snare(0, 1.0)
-        _ghost(time + dur*0.5, v, vary)
-        break
-      case 'brushes':
-        ride(0,        0.45);
-        ride(dur*sw,   0.35);
-        ride(dur*0.33, 0.20);
-        if (beat === 1 || beat === 3) snare(0,        0.55)
-        if (beat === 0 || beat === 2) snare(dur*0.5,  0.25)
-        break
-      case 'latin':
-        ride(0,        0.45);
-        ride(dur*0.25, 0.30);
-        ride(dur*0.5,  0.40);
-        ride(dur*0.75, 0.30);
-        if (beat === 0)  kick(0,        0.95)
-        if (beat === 1)  kick(dur*0.5,  0.80)
-        if (beat === 2)  kick(0,        0.90)
-        if (beat === 3)  kick(dur*0.5,  0.80)
-        if (beat === 1 || beat === 3) snare(0, 0.50)
-        break
-      case 'funk':
-        ride(0,        0.55);
-        ride(dur*0.25, 0.35);
-        ride(dur*sw,   0.45);
-        ride(dur*0.75, 0.35);
-        if (beat === 0) kick(0,         1.0)
-        if (beat === 2) kick(0,         0.85)
-        if (beat === 2) kick(dur*0.75,  0.75)
-        if (beat === 1 || beat === 3) snare(0,         1.0)
-        _ghost(time + dur*0.5, v, vary)
-        break
-      case 'shuffle':
-        ride(0,        0.60);
-        ride(dur*sw,   0.45);
-        if (beat === 0 || beat === 2) kick(0,  1.0)
-        if (beat === 1 || beat === 3) snare(0, 1.0)
-        break
-      case 'jazz':
-      default:
-        // Canonical jazz ride
-        ride(0,        0.65);
-        ride(dur*sw,   0.50);
-        // Chick on 2 and 4
-        if (beat === 1 || beat === 3) snare(0, 0.45)
-        // Kick on 1 and 3
-        if (beat === 0 || beat === 2) kick(0,  0.65)
-        // Snare variations (comping) based on drumVar
-        if (_maybe(vary * 0.3)) {
-          snare(dur*sw, 0.3 * vary)
-        }
-        break
-    }
-  }
+  const shownSteps = computed(() => steps.value.map(s => _moved(s, keyShown.value)))
 
   function _setDrumStyle(name) {
     drumStyle.value = name
-    if (DRUM_DEFAULT_SWING[name] != null) drumSwing.value = DRUM_DEFAULT_SWING[name]
+    swingSet.value = null
   }
 
   // Apply improv guide: change scale to suggested + highlight guide tones (3rd & 7th)
-  function _applyImprovGuide(step, nextStep) {
-    if (!step) return
-    const chordStr = step.chordName || step.root
-    const suggested = getChordScale(chordStr, nextStep ? (nextStep.chordName || nextStep.root) : null)
-    appStore.setScaleName(suggested)
+  function _applyImprovGuide(step, scale) {
+    const chordStr = symbolOf(step)
+    appStore.setScaleName(scale || step.scale)
     const ints = getChordIntervals(chordStr) || []
     const third = ints.find(i => i === 3 || i === 4)
     const seventh = ints.find(i => i === 9 || i === 10 || i === 11)
@@ -221,9 +115,6 @@ export const usePlaybackStore = defineStore('playback', () => {
     appStore.highlightedIntervals = guides
   }
 
-  let nextNoteTime    = 0
-  let beatsRemaining  = 0
-  let beatInBar       = 0
   let timerId         = null
   let tapTimes        = []
 
@@ -237,10 +128,11 @@ export const usePlaybackStore = defineStore('playback', () => {
   function _persist() {
     const data = readStorage('jazzVizData', {})
     data.bpm = bpm.value
+    data.key = keyText(tuneKey.value)
     data.progression = steps.value.map(s => ({
       root: s.root, scale: s.scale, bars: s.bars, beats: s.beats,
       denominator: s.denominator, chordName: s.chordName,
-      chordOctave: s.chordOctave, chordIntervals: s.chordIntervals,
+      chordOctave: s.chordOctave, chordIntervals: s.chordIntervals, section: s.section,
     }))
     writeStorage('jazzVizData', data)
   }
@@ -248,6 +140,7 @@ export const usePlaybackStore = defineStore('playback', () => {
   function loadFromData(data) {
     if (data.bpm) bpm.value = parseInt(data.bpm)
     if (data.progression?.length) {
+      tuneKey.value = parseKey(data.key)
       steps.value = data.progression.map((s, i) => ({ ...emptyStep(i), ...s }))
     }
   }
@@ -267,14 +160,30 @@ export const usePlaybackStore = defineStore('playback', () => {
   }
 
   function updateStep(idx, field, value) {
-    if (idx >= 0 && idx < steps.value.length) {
-      steps.value[idx][field] = value
-      scheduleSave()
-    }
+    const step = steps.value[idx]
+    if (!step || (typeof value === 'number' && !(value > 0))) return
+    // typed over the steps of another key: written back in the key of the chart
+    const home = noteMover(keyShown.value, homeKey.value), homeChord = chordMover(keyShown.value, homeKey.value)
+    if (field === 'root') {
+      const root = home(value)
+      if (step.chordName) step.chordName = chordMover({ root: step.root }, { root, mode: homeKey.value.mode })(step.chordName)
+      step.root = root
+    } else if (field === 'chordName') {
+      step.chordName = homeChord(value.trim())
+      const chord = parseChord(step.chordName)
+      if (chord && getNoteIdx(chord.root) !== -1) {      // the root, the notes and the scale follow the chord
+        step.root = _plainRoot(chord.root)
+        step.chordIntervals = getChordIntervals(step.chordName).join(',')
+        step.scale = contextScales.value[idx] || step.scale
+      } else step.chordIntervals = ''
+    } else step[field] = value
+    scheduleSave()
   }
+  const _plainRoot = name => (NOTES.includes(name) || NOTES_FLAT.includes(name) ? name : NOTES_FLAT[getNoteIdx(name)])
 
   function clearProgression() {
     steps.value = []
+    tuneKey.value = null
     activeIndex.value = -1
     scheduleSave()
   }
@@ -302,29 +211,14 @@ export const usePlaybackStore = defineStore('playback', () => {
   }
 
   function transposeProgression(semitones) {
-    const accidental = appStore.accidental
-    const notes = accidental === '#' ? NOTES : NOTES_FLAT
-    const targets = steps.value.some(s => s.selected)
-      ? steps.value.filter(s => s.selected)
-      : steps.value
-
-    targets.forEach(step => {
-      const rIdx = getNoteIdx(step.root)
-      if (rIdx !== -1) {
-        let nrIdx = (rIdx + semitones) % 12
-        if (nrIdx < 0) nrIdx += 12
-        step.root = notes[nrIdx]
-      }
-      const match = step.chordName.trim().match(/^([A-G][#b]?)(.*)/)
-      if (match) {
-        const cIdx = getNoteIdx(match[1])
-        if (cIdx !== -1) {
-          let ncIdx = (cIdx + semitones) % 12
-          if (ncIdx < 0) ncIdx += 12
-          step.chordName = notes[ncIdx] + match[2]
-        }
-      }
+    const chosen = steps.value.some(s => s.selected)
+    const from = homeKey.value, to = keyAt(getNoteIdx(from.root) + semitones, from.mode)
+    const note = noteMover(from, to), chord = chordMover(from, to)
+    steps.value.filter(s => !chosen || s.selected).forEach(step => {
+      step.root = note(step.root)
+      if (step.chordName) step.chordName = chord(step.chordName)
     })
+    if (!chosen && steps.value.length) tuneKey.value = to
     scheduleSave()
   }
 
@@ -343,32 +237,46 @@ export const usePlaybackStore = defineStore('playback', () => {
     const scale = SCALES[scaleName]
     if (!scale || scale.length < 4) return
     const rootIdx = getNoteIdx(root)
+    const names = namesInScale(root, scaleName)
     steps.value.forEach((step, i) => {
-      const degIdx = i % Math.min(7, scale.length)
-      const chordRoot = (rootIdx + scale[degIdx]) % 12
-      const chordRootName = NOTES[chordRoot]
-      const quality = DIATONIC_Q[degIdx] || 'maj7'
-      const chordName = chordRootName + quality
+      const degIdx = i % scale.length
+      const chordRootName = names[(rootIdx + scale[degIdx]) % 12]
+      const chordName = chordRootName + chordOnDegree(scale, degIdx)
       step.root = chordRootName
       step.chordName = chordName
       step.chordIntervals = getChordIntervals(chordName).join(',')
     })
+    tuneKey.value = scale.includes(4) || scale.includes(3) ? { root, mode: scale.includes(4) ? 'major' : 'minor' } : null
+    steps.value.forEach((step, i) => { step.scale = contextScales.value[i] || step.scale })
     scheduleSave()
   }
 
   // ── Playback engine ───────────────────────────────────────────────
   function toggle() { isPlaying.value ? stop() : play() }
 
+  // The band is written bar by bar by utils/groove.js and scheduled a little ahead.
+  let seq = null, form = [], b = -1, played = 0, jump = -1, phase = 'count', filled = false, bassNote = null
+  let turn = 0, voiced = null, struck = ''       // chorus being written, last voicing and the chord it belongs to
+  watch(keyCycle, () => { turn = 0; turnShown.value = 0 })
+  const timers = new Set()
+  function _at(time, fn) {
+    const id = setTimeout(() => { timers.delete(id); fn() }, Math.max(0, audioTimeToPerf(time) - performance.now()))
+    timers.add(id)
+  }
+  function _clearTimers() { timers.forEach(clearTimeout); timers.clear() }
+
   async function play() {
     await audio.init()
+    if (typeof Tone === 'undefined') return
+    cancelAnimationFrame(timerId)
+    _clearTimers()
     isPlaying.value     = true
     activeIndex.value   = -1
-    beatsRemaining      = 0
-    beatInBar           = 0
-    _barCount           = 0
+    b = -1; played = 0; jump = -1; phase = 'count'; filled = false; bassNote = null
+    turn = 0; turnShown.value = 0; voiced = null; struck = ''
     isCountingDown.value = true
-    countdownValue.value = 4
-    nextNoteTime        = Tone.now()
+    countdownValue.value = 0
+    seq = sequencer({ start: Tone.now() + 0.1, bpm: () => bpm.value, nextBar: _nextBar, fire: _fire })
     _scheduler()
   }
 
@@ -376,9 +284,26 @@ export const usePlaybackStore = defineStore('playback', () => {
     isPlaying.value = false
     audio.stopAll()
     cancelAnimationFrame(timerId)
+    _clearTimers()
     countdownValue.value  = 0
     isCountingDown.value  = false
     steps.value.forEach(s => s.active = false)
+    turnShown.value = 0
+  }
+
+  // The step on screen: highlighted, with its root and scale on the neck
+  function _showStep(idx) {
+    if (!steps.value[idx]) return
+    steps.value.forEach((s, i) => { s.active = i === idx })
+    activeIndex.value = idx
+    const step = shownSteps.value[idx]
+    if (step.chordName === NO_CHORD) return
+    appStore.setRoot(step.root)
+    if (improvOn.value) {
+      _applyImprovGuide(step, step.chordName ? contextScales.value[idx] : null)
+    } else {
+      appStore.setScaleName(step.scale)
+    }
   }
 
   function navigate(dir) {
@@ -386,227 +311,160 @@ export const usePlaybackStore = defineStore('playback', () => {
     let idx = activeIndex.value + dir
     if (idx >= steps.value.length) idx = 0
     if (idx < 0) idx = steps.value.length - 1
-    steps.value.forEach(s => s.active = false)
-    steps.value[idx].active = true
-    activeIndex.value = idx
-    appStore.setRoot(steps.value[idx].root)
-    if (improvOn.value) {
-      _applyImprovGuide(steps.value[idx], steps.value[(idx + 1) % steps.value.length])
-    } else {
-      appStore.setScaleName(steps.value[idx].scale)
+    _showStep(idx)
+    if (isPlaying.value && phase === 'play') {
+      jump = idx
+      audio.stopAll()
+      _clearTimers()
+      seq.skip()
     }
-    if (isPlaying.value) { beatsRemaining = 0; beatInBar = 0 }
   }
 
   function tapTempo() {
     const now = Date.now()
+    if (now - tapTimes[tapTimes.length - 1] > 2500) tapTimes = []      // a new tempo, not a very slow beat
     tapTimes.push(now)
     if (tapTimes.length > 4) tapTimes.shift()
     if (tapTimes.length > 1) {
       const avg = (tapTimes[tapTimes.length-1] - tapTimes[0]) / (tapTimes.length - 1)
-      bpm.value = Math.round(60000 / avg)
+      bpm.value = Math.max(30, Math.min(300, Math.round(60000 / avg)))
     }
   }
 
   function _scheduler() {
     if (!isPlaying.value) return
-    const now = Tone.now()
-    while (nextNoteTime < now + 0.1) {
-      _runBeat(nextNoteTime)
-      const step = steps.value[activeIndex.value] || steps.value[0]
-      const den = step ? (step.denominator || 4) : 4
-      nextNoteTime += (60.0 / bpm.value) * (4 / den)
-    }
+    if (!seq.run(Tone.now(), 0.15)) return stop()
     timerId = requestAnimationFrame(_scheduler)
   }
 
-  function _runBeat(time) {
-    if (isCountingDown.value) {
-      countdownValue.value--
-      audio.playClick(time, countdownValue.value === 3, metroVol.value, metroSound.value)
-      if (countdownValue.value <= 0) {
-        isCountingDown.value = false
-        countdownValue.value = 0
-      }
-      return
-    }
-
-    if (beatsRemaining <= 0) {
-      activeIndex.value++
-      // Loop logic
-      if (loopSelection.value) {
-        const selected = steps.value.map((s, i) => s.selected ? i : -1).filter(i => i !== -1)
-        if (selected.length) {
-          const min = Math.min(...selected), max = Math.max(...selected)
-          if (activeIndex.value > max) activeIndex.value = min
-          else if (activeIndex.value < min) activeIndex.value = min
-        } else if (activeIndex.value >= steps.value.length) {
-          activeIndex.value = 0
-        }
-      } else if (activeIndex.value >= steps.value.length) {
-        activeIndex.value = 0
-      }
-
-      const step = steps.value[activeIndex.value]
-      if (!step) { stop(); return }
-
-      beatInBar = 0
-      _barCount++   // crossing into a new bar
-      steps.value.forEach(s => s.active = false)
-      step.active = true
-      appStore.setRoot(step.root)
-      if (improvOn.value) {
-        _applyImprovGuide(step, steps.value[(activeIndex.value + 1) % steps.value.length])
-      } else {
-        appStore.setScaleName(step.scale)
-      }
-      beatsRemaining = (step.bars || 1) * (step.beats || 4)
-      if (playChords.value) _triggerChord(step, time)
-    }
-
-    const currentStep = steps.value[activeIndex.value]
-    const bpb = currentStep?.beats || 4
-    const den = currentStep?.denominator || 4
-    const beatDur = (60.0 / bpm.value) * (4 / den)
-
-    // Algorithmic Accompaniment (legacy combined presets — kept for back-compat)
-    if (accompanimentStyle.value === 'Swing') {
-      _playSwing(time, currentStep, beatInBar, beatDur)
-    } else if (accompanimentStyle.value === 'Bossa') {
-      _playBossa(time, currentStep, beatInBar, beatDur)
-    } else if (metroOn.value) {
-      audio.playClick(time, beatInBar === 0, metroVol.value, metroSound.value)
-    }
-
-    // Independent Bass / Drums tracks (style + volume controlled separately)
-    if (bassOn.value && currentStep) {
-      const rootIdx = getNoteIdx(currentStep.root)
-      if (rootIdx !== -1) {
-        const ints = currentStep.chordName ? (getChordIntervals(currentStep.chordName) || [0,4,7,10]) : [0,4,7,10]
-        const nextIdx = (activeIndex.value + 1) % steps.value.length
-        const nextRoot = getNoteIdx(steps.value[nextIdx]?.root || currentStep.root)
-        const notes = _bassNotes(rootIdx, ints, nextRoot >= 0 ? nextRoot : rootIdx)
-        const note = notes[beatInBar % 4]
-        if (note != null && note >= 0) {
-          audio.playBass(note, time, beatDur * 0.9, bassVol.value)
-        }
-      }
-    }
-    if (drumsOn.value) {
-      _drumHit(beatInBar, beatDur, time)
-    }
-
-    if (metroOn.value && swingEnabled.value && accompanimentStyle.value === 'Standard') {
-      audio.playClick(time + beatDur * 0.67, false, metroVol.value * 0.45, metroSound.value)
-    }
-
-    beatsRemaining--
-    beatInBar = (beatInBar + 1) % bpb
+  // What the bass plays on: the chord of the step, or its scale when it has none
+  function _stepInfo(s) {
+    if (s.chordName === NO_CHORD) return null
+    const info = s.chordName && chordInfo(s.chordName)
+    if (info) return info
+    const rootPc = Math.max(0, getNoteIdx(s.root))
+    const ivs = chordOfScale(SCALES[s.scale] || SCALES['Ionio (Maj7)'])
+    return { rootPc, bassPc: rootPc, group: ivs.includes(3) ? 'min' : ivs.includes(10) ? 'dom' : 'maj', tones: ivs.map(iv => ({ iv })) }
   }
 
-  function _playSwing(time, step, beat, dur) {
-    // Walking Bass
-    const rootIdx = getNoteIdx(step.root)
-    let bassNote = rootIdx
-    if (beat === 3) {
-      // Approach note to next chord
-      const nextIdx = (activeIndex.value + 1) % steps.value.length
-      const nextRoot = getNoteIdx(steps.value[nextIdx].root)
-      bassNote = (nextRoot + (Math.random() > 0.5 ? 1 : -1) + 12) % 12
-    } else if (beat === 1 || beat === 2) {
-      // Scale degree
-      const sc = SCALES[step.scale] || [0, 2, 4, 5, 7, 9, 11]
-      bassNote = (rootIdx + sc[Math.floor(Math.random() * sc.length)]) % 12
-    }
-    audio.playBass(bassNote, time, dur * 0.9, 0.4)
+  // The steps as bars, in the key of a chorus. Read again at every bar, so edits and the loop are followed.
+  function _layout(chorus) {
+    const key = cycleKey(homeKey.value, keyCycle.value, chorus)
+    const sel = steps.value.flatMap((s, i) => (loopSelection.value && s.selected ? [i] : []))
+    const from = sel.length ? sel[0] : 0, to = sel.length ? sel[sel.length - 1] : steps.value.length - 1
+    return barsOfSteps(steps.value.slice(from, to + 1), splitBeats).map(x => ({
+      ...x, chords: x.chords.map(c => {
+        const index = c.index + from, step = _moved(steps.value[index], key)
+        return { ...c, index, chorus, step, info: _stepInfo(step), scale: step.chordName ? contextScales.value[index] : step.scale }
+      }),
+    }))
+  }
 
-    // Ride Cymbal (Spang-a-lang)
-    audio.playDrum('ride', time, 0.25)
-    if (beat % 2 === 1) { // On beats 2 and 4
-      audio.playDrum('ride', time + dur * 0.67, 0.15)
+  function _nextBar() {
+    form = _layout(turn)
+    if (!form.length) return null
+    if (phase === 'count') { phase = 'counting'; return countIn(form[0].meter, bpm.value) }
+    phase = 'play'
+    let cut = 0
+    if (jump >= 0) {                  // previous / next step: it keeps its place in the bar
+      b = Math.max(0, form.findIndex(x => x.chords.some(c => c.index === jump && !c.same)))
+      for (const c of form[b].chords) { if (c.index === jump) break; cut += c.beats }
+      jump = -1
+      filled = false
+    } else if (b + 1 < form.length) b++
+    else {
+      b = 0
+      if (played) form = _layout(++turn)
+    }
+    const after = form[b + 1] || _layout(turn + 1)[0]
+    const bossa = accompanimentStyle.value === 'Bossa', every = fillEvery.value
+    const fill = every > 0 && ((b + 1) % every === 0 || b === form.length - 1)
+    const plan = planBar({
+      bar: form[b], next: after.chords[0], n: played++, bpm: bpm.value, swing: swingSet.value, vary: drumVar.value,
+      // one band: a channel that is on decides, the feel fills in the ones that are off
+      style: drumsOn.value ? drumStyle.value : bossa ? 'bossa' : 'jazz',
+      bass: bassOn.value ? bassStyle.value : bossa ? 'root_5' : 'walking',
+      phrase: phrasesOf(form)[b], fill, arrive: filled, prevBass: bassNote,
+    })
+    filled = fill
+    bassNote = plan.bass
+    const bar = { ...plan, playing: true }
+    if (cut) {
+      bar.units -= cut
+      bar.events = plan.events.filter(e => e.at >= cut - 1e-6).map(e => ({ ...e, at: e.at - cut }))
+    }
+    return bar
+  }
+
+  function _fire(e, time, bar) {
+    const preset = accompanimentStyle.value !== 'Standard'
+    const unit = unitSeconds(bar.info, bpm.value)
+    if (e.part === 'click') {
+      if (!bar.playing && e.label) _at(time, () => { countdownValue.value = e.label })
+      if (bar.playing && (preset || !metroOn.value)) return
+      audio.playClick(time, e.level === 3, metroVol.value, metroSound.value, [0.4, 0.8, 1, 1][e.level])
+      if (bar.playing && swingEnabled.value && e.level && !bar.info.ternary && !bar.info.additive) {
+        const beat = beatSeconds(bar.info, bpm.value)
+        audio.playClick(time + beat * swingAt('jazz', beat), false, metroVol.value, metroSound.value, 0.45)
+      }
+    } else if (e.part === 'chord') {
+      _at(time, () => { isCountingDown.value = false; countdownValue.value = 0; turnShown.value = e.chord.chorus; _showStep(e.chord.index) })
+      // without a rhythm section the chord is held; with drums or a feel it is comped (below)
+      const { step } = e.chord, info = meterInfo(`${step.beats || 4}/${step.denominator || 4}`)
+      if (!_comping() && !e.chord.same) _playVoicing(e.chord, time, (step.bars || 1) * info.units * unitSeconds(info, bpm.value) * 0.95)
+    } else if (e.part === 'comp') {
+      if (_comping()) _playVoicing(e.chord, time, e.len * unit, Math.min(1, velGain(e.v) / velGain(0.7)))
+    } else if (e.part === 'drums') {
+      if (drumsOn.value || preset) audio.playDrum(e.voice, time, drumVol.value * 1.6 * velGain(e.v))
+    } else if (e.part === 'bass') {
+      if (bassOn.value || preset) audio.playBass(e.midi, time, e.len * unit, (bassVol.value * velGain(e.v)) / velGain(0.7))
     }
   }
 
-  function _playBossa(time, step, beat, dur) {
-    const rootIdx = getNoteIdx(step.root)
-    // Root-Fifth bass
-    const bassNote = (beat % 2 === 0) ? rootIdx : (rootIdx + 7) % 12
-    audio.playBass(bassNote, time, dur * 0.8, 0.45)
-    
-    // Cross-stick pattern simulation
-    if (beat === 0 || beat === 2 || (beat === 1 && Math.random() > 0.5)) {
-       audio.playDrum('ride', time, 0.2)
-    }
-  }
+  const _comping = () => drumsOn.value || accompanimentStyle.value !== 'Standard'
 
-  function _triggerChord(step, time) {
-    let tones = []
-    let chordRoot = step.root
-
-    if (step.chordName) {
-      const cp = parseChord(step.chordName)
-      if (cp) {
-        chordRoot = cp.root
-        tones = getChordIntervals(step.chordName)
-      }
+  // The chord moves as little as possible from the one before; with no bass it carries its own root.
+  function _playVoicing(chord, time, seconds, velocity = 1) {
+    if (!playChords.value || !chord.info) return
+    const withRoot = !bassOn.value && accompanimentStyle.value === 'Standard'
+    const id = `${chord.chorus}|${chord.index}|${withRoot}|${chord.step.chordName}`
+    if (id !== struck) {
+      voiced = compVoicing(chord.info, chord.step.chordName, struck.includes(`|${withRoot}|`) ? voiced : null, { scale: chord.scale, withRoot })
+      struck = id
     }
-    if (!tones.length) {
-      if (step.chordIntervals) {
-        tones = step.chordIntervals.split(',').map(Number)
-      } else {
-        const s = SCALES[step.scale] || SCALES['Ionio (Maj7)']
-        tones = s.filter(i => [0,3,4,7,10,11].includes(i))
-      }
-    }
-
-    const dur = (step.bars || 1) * (step.beats || 4) * (60 / bpm.value) * (4 / (step.denominator || 4))
-    const rootNoteIdx = getNoteIdx(chordRoot)
-    audio.playChord(tones, rootNoteIdx >= 0 ? rootNoteIdx : 0, time, dur, chordVol.value, chordSound.value, step.chordOctave || 4)
+    const up = 12 * ((chord.step.chordOctave || 4) - 4)
+    audio.playChord(voiced.map(n => n + up - 60), 60, time, seconds, chordVol.value, chordSound.value, 4, velocity)
   }
 
   // ── Import/Export ─────────────────────────────────────────────────
-  function importFromText(text, genre = 'jazz') {
+  // key: the one written on the chart, when there is one ('Em')
+  function importFromText(text, genre = 'jazz', key = null) {
     if (!text) return null
+    stop()
     clearProgression()
-    const allChords = []
-    const measures = text.split('|').map(m => m.trim()).filter(Boolean)
-    // the chord that follows each one, across bar lines (it decides the dominant's scale)
-    const sequence = measures.flatMap(m => m.split(/\s+/).filter(c => c && c !== '%' && c !== '•/•'))
-    let seqIdx = 0
-    measures.forEach(m => {
-      const chords = m.split(/\s+/).filter(Boolean)
-      if (!chords.length) return
-      const bars = 1.0 / chords.length
-      chords.forEach(c => {
-        if (c === '%' || c === '•/•') {
-          const last = steps.value[steps.value.length - 1]
-          if (last) {
-            addStep({
-              ...last,
-              id: Date.now() + steps.value.length,
-              bars
-            })
-          }
-          return
-        }
-        const p = parseChord(c); if (!p) { seqIdx++; return }
-        const nextC = sequence[++seqIdx] || null
-        allChords.push(c)
-        addStep({
-          root: p.root, scale: getChordScale(c, nextC, genre),
-          bars, beats: 4, chordName: c,
-          chordIntervals: getChordIntervals(c).join(','),
-        })
-      })
+    const chords = parseForm(text).flatMap(bar => bar.chords.map((c, i) => ({ ...c, meter: bar.meter, section: i === 0 ? bar.section : '' })))
+    const found = detectKey(chords)
+    tuneKey.value = parseKey(key) || (found && { root: found.root, mode: found.mode })
+    const scales = chordScales(chords, { key: tuneKey.value, genre })
+    let root = 'C', scale = 'Ionio (Maj7)'
+    chords.forEach((c, i) => {
+      const [beats, denominator] = c.meter.split('/').map(Number)
+      const step = { bars: c.beats / beats, beats, denominator, section: c.section, chordName: c.symbol }
+      if (c.symbol !== NO_CHORD) {
+        root = _plainRoot(parseChord(c.symbol).root)
+        scale = scales[i] || scale
+        step.chordIntervals = getChordIntervals(c.symbol).join(',')
+      }
+      addStep({ ...step, root, scale })
     })
     scheduleSave()
-    return allChords.length ? detectKey(allChords) : null
+    return found
   }
 
   // ── Voice leading ─────────────────────────────────────────────────
   const voiceLeadingData = computed(() => {
     if (steps.value.length < 2) return []
-    return steps.value.map(step => {
+    return shownSteps.value.map(step => {
       const ri = getNoteIdx(step.root)
       const ints = getChordIntervals(step.chordName || step.root)
       const steps   = chordToneSteps(ints)
@@ -625,7 +483,7 @@ export const usePlaybackStore = defineStore('playback', () => {
   })
 
   return {
-    steps, activeIndex, isPlaying, isCountingDown, countdownValue,
+    steps, shownSteps, homeKey, keyCycle, keyShown, nextKey, activeIndex, isPlaying, isCountingDown, countdownValue,
     bpm, metroOn, metroVol, metroSound, chordSound, chordVol,
     playChords, loopSelection, swingEnabled, accompanimentStyle, improvOn,
     bassOn, drumsOn, bassStyle, drumStyle, bassVol, drumVol, drumSwing, drumVar, fillEvery,

@@ -1,10 +1,11 @@
+import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import it_ from '../../src/i18n/it.js'
 import en from '../../src/i18n/en.js'
 
-const root = new URL('../../', import.meta.url).pathname
+const root = fileURLToPath(new URL('../../', import.meta.url))
 const read = p => readFileSync(join(root, p), 'utf8')
 function walk(dir) {
   return readdirSync(join(root, dir)).flatMap(f => {

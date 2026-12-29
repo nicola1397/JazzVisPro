@@ -9,6 +9,7 @@ export const EXERCISES = [
   { id: 'sevenths',           nav: 'nav.seventh-trainer',       route: '/seventh-trainer' },
   { id: 'ear-chords',         nav: 'nav.ear-training',          route: '/ear-training' },
   { id: 'ear-intervals',      nav: 'nav.interval-ear-training', route: '/interval-ear-training' },
+  { id: 'ear-progressions',   nav: 'nav.ear-progressions',      route: '/ear-progressions' },
   { id: 'ear-playback',       nav: 'nav.ear-playback',          route: '/ear-playback' },
   { id: 'changes',            nav: 'nav.changes-trainer',       route: '/changes-trainer' },
   { id: 'scale-tempo',        nav: 'nav.scale-tempo',           route: '/scale-tempo' },

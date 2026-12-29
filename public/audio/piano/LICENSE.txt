@@ -1,0 +1,3 @@
+Salamander Grand Piano, by Alexander Holm (Yamaha C5)
+Licence: Creative Commons Attribution 3.0, http://creativecommons.org/licenses/by/3.0/
+Seven notes, as converted to mp3 for Tone.js: https://github.com/Tonejs/audio/tree/master/salamander

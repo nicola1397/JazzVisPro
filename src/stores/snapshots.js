@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { useAppStore } from './app.js'
+import { scaleLabel } from '../utils/theory.js'
 
 const KEY = 'jv_snapshots'
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
@@ -39,7 +40,7 @@ export const useSnapshotsStore = defineStore('snapshots', () => {
 
   function defaultLabel(st, t) {
     const mode = st.explorerMode && st.explorerMode !== 'normal' ? ` · ${t('opt.' + st.explorerMode)}` : ''
-    return `${st.root} ${st.scaleName}${mode}`
+    return `${st.root} ${scaleLabel(st.scaleName, useAppStore().lang)}${mode}`
   }
 
   function add(t, label = '') {

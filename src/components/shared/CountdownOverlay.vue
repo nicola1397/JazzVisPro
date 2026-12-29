@@ -1,5 +1,5 @@
 <template>
-  <div class="countdown-overlay" v-if="show">{{ value }}</div>
+  <div class="countdown-overlay" v-if="show && value">{{ value }}</div>
 </template>
 
 <script setup>

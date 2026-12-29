@@ -41,8 +41,8 @@ export const JAZZ_LESSONS = [
     titleKey: 'th.jazz10',
     blocks: [
       { type: 'p',
-        it: 'Le scale bebop aggiungono una nota cromatica di passaggio a una scala di sette note. Con otto note, suonando a crome e partendo da una nota dell\'accordo sul tempo forte, le note dell\'accordo cadono sempre sui tempi forti: è il suono delle linee di Charlie Parker.',
-        en: 'Bebop scales add a chromatic passing note to a seven-note scale. With eight notes, played as eighth notes starting from a chord tone on the beat, the chord tones always fall on the beats: the sound of Charlie Parker\'s lines.' },
+        it: 'Le scale bebop aggiungono una nota cromatica di passaggio a una scala di sette note. Con otto note, suonando a crome e partendo da una nota dell\'accordo sul tempo forte, le note dell\'accordo cadono sempre sui tempi forti: è il suono delle linee di Charlie Parker. La bebop dorica fa eccezione: ha le stesse note della bebop dominante una quarta sopra (D dorica = G dominante), quindi partendo dalla fondamentale sui tempi cadono le note di G7. Per avere sui tempi le note di Dm7 si aggiunge invece la 7 maggiore: 1 2 b3 4 5 6 b7 7.',
+        en: 'Bebop scales add a chromatic passing note to a seven-note scale. With eight notes, played as eighth notes starting from a chord tone on the beat, the chord tones always fall on the beats: the sound of Charlie Parker\'s lines. Bebop dorian is the exception: it has the same notes as the bebop dominant a fourth above (D dorian = G dominant), so starting from the root the beats spell G7. To put the notes of Dm7 on the beats, add the major 7 instead: 1 2 b3 4 5 6 b7 7.' },
       { type: 'table',
         head: { it: ['Scala', 'Formula', 'Su', 'Nota aggiunta'], en: ['Scale', 'Formula', 'Over', 'Added note'] },
         rows: {
@@ -109,14 +109,14 @@ export const JAZZ_LESSONS = [
           ['Shell voicing (R-3-7 o R-7-3):', 'tre note sulle corde 6-4-3 o 5-4-3. G7: G (6ª corda, 3° tasto), F (4ª, 3°), B (3ª, 4°). Cmaj7: C (5ª, 3°), E (4ª, 2°), B (3ª, 4°).'],
           ['Drop 2:', 'quattro note su corde vicine (5-4-3-2 o 4-3-2-1). Cmaj7 R-5-7-3: C (5ª, 3°), G (4ª, 5°), B (3ª, 4°), E (2ª, 5°).'],
           ['Drop 3:', 'basso sulla 6ª o 5ª corda, poi una corda saltata. Cmaj7 R-7-3-5: C (6ª, 8°), B (4ª, 9°), E (3ª, 9°), G (2ª, 8°).'],
-          ['Senza fondamentale (rootless):', '3-5-7-9 o 7-9-3-5. Dm9: F A C E; G13: B E F A. Ideali quando c\'è un bassista.'],
+          ['Senza fondamentale (rootless):', 'senza la fondamentale, spesso con la 9 o la 13. Dm9: F C E A (x-x-3-5-5-5); G13: F B E A (x-x-3-4-5-5): cambia una sola nota, C → B. Ideali quando c\'è un bassista.'],
           ['Per quarte:', 'note a distanza di quarta. L\'accordo di "So What" (tre quarte e una terza maggiore in cima): E – A – D – G – B su Dm7. Suono aperto, modale.'],
         ],
         en: [
           ['Shell voicings (R-3-7 or R-7-3):', 'three notes on strings 6-4-3 or 5-4-3. G7: G (6th string, 3rd fret), F (4th, 3rd), B (3rd, 4th). Cmaj7: C (5th, 3rd), E (4th, 2nd), B (3rd, 4th).'],
           ['Drop 2:', 'four notes on adjacent strings (5-4-3-2 or 4-3-2-1). Cmaj7 R-5-7-3: C (5th, 3rd), G (4th, 5th), B (3rd, 4th), E (2nd, 5th).'],
           ['Drop 3:', 'bass on the 6th or 5th string, then a string skipped. Cmaj7 R-7-3-5: C (6th, 8th), B (4th, 9th), E (3rd, 9th), G (2nd, 8th).'],
-          ['Rootless:', '3-5-7-9 or 7-9-3-5. Dm9: F A C E; G13: B E F A. Ideal with a bass player.'],
+          ['Rootless:', 'without the root, often with the 9 or the 13. Dm9: F C E A (x-x-3-5-5-5); G13: F B E A (x-x-3-4-5-5): only one note changes, C → B. Ideal with a bass player.'],
           ['Quartal:', 'notes a fourth apart. The "So What" chord (three fourths with a major third on top): E – A – D – G – B over Dm7. Open, modal sound.'],
         ] },
       { type: 'tip', label: { it: 'Condotta delle voci:', en: 'Voice leading:' },

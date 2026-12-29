@@ -122,7 +122,7 @@ export const GUITAR_TEXT = {
       svg: [],
       tips: [
         ['Tecnica:', 'alternate picking molto veloce su una sola nota. Tieni il plettro vicino alla corda e il movimento del polso piccolo e rilassato.'],
-        ['Usi:', 'tipico del surf rock (Dick Dale), del metal estremo e del mandolino. Nella chitarra classica e flamenca il trémolo si fa invece con le dita (p-a-m-i).'],
+        ['Usi:', 'tipico del surf rock (Dick Dale), del metal estremo e del mandolino. Nella chitarra classica il tremolo si fa invece con le dita (p-a-m-i), nel flamenco di solito p-i-a-m-i.'],
         ['Pratica:', 'parti lentamente con il metronomo e aumenta gradualmente. La velocità nasce dal rilassamento, non dalla tensione.'],
       ],
     },
@@ -132,7 +132,7 @@ export const GUITAR_TEXT = {
       svg: ['1 solo colpo iniziale per tutta la frase'],
       tips: [
         ['Un solo colpo di plettro:', 'tutta la frase parte da una pennata; le note successive sono prodotte solo dalla mano sinistra.'],
-        ['Dita pronte:', 'tieni già premute le dita che servono prima di iniziare: è essenziale per pull-off precisi e ben udibili.'],
+        ['Dita pronte:', 'salendo lascia giù le dita delle note più basse: sono già pronte per i pull-off in discesa, che così suonano precisi.'],
         ['Joe Satriani, Steve Vai, Allan Holdsworth:', 'maestri del legato esteso su più corde e posizioni.'],
       ],
     },
@@ -277,7 +277,7 @@ export const GUITAR_TEXT = {
       svg: [],
       tips: [
         ['Technique:', 'very fast alternate picking on one note. Keep the pick close to the string and the wrist motion small and relaxed.'],
-        ['Uses:', 'typical of surf rock (Dick Dale), extreme metal and the mandolin. On classical and flamenco guitar, tremolo is played with the fingers instead (p-a-m-i).'],
+        ['Uses:', 'typical of surf rock (Dick Dale), extreme metal and the mandolin. On classical guitar, tremolo is played with the fingers instead (p-a-m-i); flamenco usually uses p-i-a-m-i.'],
         ['Practice:', 'start slowly with a metronome and speed up gradually. Speed comes from relaxation, not tension.'],
       ],
     },
@@ -287,7 +287,7 @@ export const GUITAR_TEXT = {
       svg: ['one pick stroke for the whole phrase'],
       tips: [
         ['One pick stroke:', 'the whole phrase starts from one stroke; the following notes come from the fretting hand alone.'],
-        ['Fingers ready:', 'keep the fingers you need already fretted before starting: it is essential for clean, audible pull-offs.'],
+        ['Fingers ready:', 'while going up, keep the fingers of the lower notes down: they are then ready for the pull-offs coming down, which sound clean.'],
         ['Joe Satriani, Steve Vai, Allan Holdsworth:', 'masters of extended legato across strings and positions.'],
       ],
     },

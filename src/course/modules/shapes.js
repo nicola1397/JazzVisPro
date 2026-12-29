@@ -1,6 +1,6 @@
 // Module 4 — Using the shapes: arpeggios, scales, sevenths, guide tones and pentatonics.
 
-import { pcAt, mod12, keyPc, keyDot, colorOf, pick, pickNew, pretty, KEY_NAMES, SHAPE_COLORS, CAGED, CAGED_ORDER, cagedGrip, cagedArpeggio, cagedScale, pentatonicBox, shapePosition, TRIAD, positionsOf } from '../theory.js'
+import { pcAt, mod12, keyPc, keyDot, nameInKey, colorOf, pick, pickNew, pretty, KEY_NAMES, SHAPE_COLORS, CAGED, CAGED_ORDER, cagedGrip, cagedArpeggio, cagedScale, pentatonicBox, shapePosition, TRIAD, positionsOf } from '../theory.js'
 import { T, coloured, chordToneDots, shapesUpTheNeck, keysForShape, shapeWindow, strIt, strEn, MINOR_KEYS, DEG12 } from '../build.js'
 
 const P = (it, en) => ({ type: 'p', it, en })
@@ -52,7 +52,7 @@ function pentaFrames(key) {
   const bg = scaleBackground(key, MINOR_PENTA, 0, 17)
   return [0, 1, 2, 3, 4].map(n => {
     const box = pentatonicBox(key, MINOR_PENTA, n, 0)
-    const rel = KEY_NAMES[mod12(keyPc(key) + 3)]
+    const rel = nameInKey(key, 3, 2)
     return {
       tab: `Box ${n + 1}`,
       caption: T(`Box ${n + 1} di ${pretty(key)}m pentatonica (tasti ${box.lo}–${box.hi}): attorno alla <strong>forma di ${PENTA_SHAPE[n]} minore</strong>; per ${pretty(rel)} maggiore è la forma di ${PENTA_MAJOR_SHAPE[n]}.`,
@@ -109,7 +109,7 @@ export default {
             const name = { 0: T('tutte le fondamentali (R)', 'every root (R)'), 4: T('tutte le terze (3)', 'every third (3)'), 7: T('tutte le quinte (5)', 'every fifth (5)') }[semi]
             return {
               semi, key: `arp:${shape}:${semi}`,
-              prompt: T(`Nella forma di ${shape} di <strong>${pretty(key)}</strong> clicca ${name.it}`, `In the ${shape} shape of <strong>${pretty(key)}</strong> click ${name.en}`),
+              prompt: T(`Nella forma di ${shape} di <strong>${pretty(key)}</strong> clicca ${name.it} nella zona evidenziata`, `In the ${shape} shape of <strong>${pretty(key)}</strong> click ${name.en} in the highlighted area`),
               from: w.from, to: w.to, labels: 'degree',
               boxes: [{ from: a.lo, to: a.hi, label: shape }],
               dots: semi === 0 ? [] : coloured(a.dots.filter(d => d.semi === 0)),
@@ -148,8 +148,8 @@ export default {
                 `Click every note of the <strong>${pretty(key)}</strong> arpeggio in the <strong>${shape} shape</strong> (R, 3 and 5 in the area)`),
               from: w.from, to: w.to, labels: 'degree',
               boxes: [{ from: a.lo, to: a.hi, label: shape }],
-              dots: coloured(roots),
-              targets: coloured(a.dots.filter(d => !rootKey.includes(`${d.s}-${d.f}`))),
+              dots: coloured([...roots, ...a.dots.filter(d => d.stretch)]),
+              targets: coloured(a.dots.filter(d => !d.stretch && !rootKey.includes(`${d.s}-${d.f}`))),
             }
           } },
       ],
@@ -180,8 +180,8 @@ export default {
       id: 'scale-task',
       title: T('Completa la scala', 'Complete the scale'),
       blocks: [
-        P('Le note dell\'accordo sono già segnate: aggiungi le note della scala che mancano (2, 4, 6 e 7) dentro la forma. Ricorda che ogni corda ha due o tre note della scala.',
-          'The chord tones are already marked: add the missing scale notes (2, 4, 6 and 7) inside the shape. Remember that each string has two or three scale notes.'),
+        P('Le note dell\'accordo sono già segnate: aggiungi le note della scala che mancano (2, 4, 6 e 7) dentro la zona evidenziata. Quelle un tasto fuori dalla forma, quando servono, sono già segnate con il bordo tratteggiato. Ricorda che ogni corda ha due o tre note della scala.',
+          'The chord tones are already marked: add the missing scale notes (2, 4, 6 and 7) inside the highlighted area. Those one fret outside the shape, when needed, are already marked with a dashed edge. Remember that each string has two or three scale notes.'),
         { type: 'find', title: T('Riempi la forma', 'Fill in the shape'), rounds: 4,
           make: (i, prev) => {
             const shape = pickNew(['E', 'A', 'G', 'D', 'C'], prev?.shape)
@@ -191,13 +191,13 @@ export default {
             const chord = sc.dots.filter(d => [0, 4, 7].includes(d.semi))
             return {
               shape, key: `scale:${shape}`,
-              prompt: T(`Scala di <strong>${pretty(key)} maggiore</strong>, <strong>forma di ${shape}</strong>: clicca le note che mancano`,
-                `<strong>${pretty(key)} major</strong> scale, <strong>${shape} shape</strong>: click the missing notes`),
+              prompt: T(`Scala di <strong>${pretty(key)} maggiore</strong>, <strong>forma di ${shape}</strong>: clicca le note che mancano nella zona evidenziata`,
+                `<strong>${pretty(key)} major</strong> scale, <strong>${shape} shape</strong>: click the missing notes in the highlighted area`),
               hint: T('Mancano 2, 4, 6 e 7: tra due note dell\'accordo vicine ce n\'è sempre una o due.', '2, 4, 6 and 7 are missing: between two neighbouring chord tones there are always one or two.'),
               from: Math.max(0, w.from - 1), to: w.to + 1, labels: 'degree',
               boxes: [{ from: sc.lo, to: sc.hi, label: shape }],
-              dots: coloured(chord),
-              targets: scaleLook(sc.dots.filter(d => ![0, 4, 7].includes(d.semi))),
+              dots: [...coloured(chord), ...scaleLook(sc.dots.filter(d => d.stretch && ![0, 4, 7].includes(d.semi)))],
+              targets: scaleLook(sc.dots.filter(d => !d.stretch && ![0, 4, 7].includes(d.semi))),
             }
           } },
       ],
@@ -231,14 +231,14 @@ export default {
             const sev = q === 'maj7' ? 11 : 10
             return {
               q, key: `seventh:${q}`,
-              prompt: T(`<strong>${pretty(key)}${q}</strong> nella forma di ${shape}: clicca tutte le ${q === 'maj7' ? 'settime maggiori (7)' : 'settime minori (b7)'}`,
-                `<strong>${pretty(key)}${q}</strong> in the ${shape} shape: click every ${q === 'maj7' ? 'major seventh (7)' : 'minor seventh (b7)'}`),
+              prompt: T(`<strong>${pretty(key)}${q}</strong> nella forma di ${shape}: clicca tutte le ${q === 'maj7' ? 'settime maggiori (7)' : 'settime minori (b7)'} nella zona evidenziata`,
+                `<strong>${pretty(key)}${q}</strong> in the ${shape} shape: click every ${q === 'maj7' ? 'major seventh (7)' : 'minor seventh (b7)'} in the highlighted area`),
               hint: T(q === 'maj7' ? 'Un tasto sotto ogni fondamentale, o sulla corda vicina.' : 'Due tasti sotto ogni fondamentale, o sulla corda vicina.',
                 q === 'maj7' ? 'One fret below each root, or on the next string.' : 'Two frets below each root, or on the next string.'),
               from: w.from, to: w.to, labels: 'degree',
               boxes: [{ from: a.lo, to: a.hi, label: shape }],
-              dots: coloured(a.dots.filter(d => d.semi !== sev)),
-              targets: coloured(a.dots.filter(d => d.semi === sev)),
+              dots: coloured(a.dots.filter(d => d.semi !== sev || d.stretch)),
+              targets: coloured(a.dots.filter(d => d.semi === sev && !d.stretch)),
             }
           } },
       ],
@@ -270,12 +270,12 @@ export default {
             const guide = new Set([ints[1], ints[3]])
             return {
               q, key: `guide:${q}`,
-              prompt: T(`<strong>${pretty(key)}${q}</strong>, forma di ${shape}: clicca tutte le terze e le settime`,
-                `<strong>${pretty(key)}${q}</strong>, ${shape} shape: click every third and seventh`),
+              prompt: T(`<strong>${pretty(key)}${q}</strong>, forma di ${shape}: clicca tutte le terze e le settime nella zona evidenziata`,
+                `<strong>${pretty(key)}${q}</strong>, ${shape} shape: click every third and seventh in the highlighted area`),
               from: w.from, to: w.to, labels: 'degree',
               boxes: [{ from: a.lo, to: a.hi, label: shape }],
-              dots: coloured(a.dots.filter(d => d.semi === 0)),
-              targets: coloured(a.dots.filter(d => guide.has(d.semi))),
+              dots: coloured(a.dots.filter(d => d.semi === 0 || d.stretch)),
+              targets: coloured(a.dots.filter(d => guide.has(d.semi) && !d.stretch)),
             }
           } },
         { type: 'practice', to: { path: '/changes-trainer', query: { mode: 'guide' } }, it: 'Allenati: Sui cambi → Note guida', en: 'Practise: Over the Changes → Guide tones' },

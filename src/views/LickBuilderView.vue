@@ -133,7 +133,7 @@ import draggable from 'vuedraggable'
 import { useI18n } from '../composables/useI18n.js'
 import { useAudioStore } from '../stores/audio.js'
 import { useAppStore } from '../stores/app.js'
-import { NOTES, NOTES_FLAT, getAbsoluteNote } from '../utils/theory.js'
+import { NOTES_FLAT, getAbsoluteNote } from '../utils/theory.js'
 
 const { t } = useI18n()
 const audio = useAudioStore()
@@ -172,7 +172,7 @@ async function addNote({ noteIndex, midiNote, stringIndex, fretIndex }) {
   // Play note immediate feedback
   await audio.playNoteImmediate(midiNote, '8n', 0.5, soundName.value)
 
-  const names = appStore.accidental === '#' ? NOTES : NOTES_FLAT
+  const names = appStore.boardNotes
   const noteName = names[noteIndex]
   
   saveHistory()
@@ -217,7 +217,7 @@ function placeOnNeck(midi, prefString) {
 
 function transpose(semitones) {
   saveHistory()
-  const names = appStore.accidental === '#' ? NOTES : NOTES_FLAT
+  const names = appStore.boardNotes
   sequence.value = sequence.value.map(n => {
     const newIdx = (n.noteIndex + semitones + 12) % 12
     const midiNote = n.midiNote + semitones
@@ -235,11 +235,13 @@ function cycleDuration(idx) {
 }
 
 // ── Playback Logic ────────────────────────────────────────────────────────────
+let nextAt = 0
 async function startPlay() {
   if (sequence.value.length === 0) return
   isPlaying.value = true
   playingIdx.value = 0
   await audio.init()
+  nextAt = performance.now()
   playNext()
 }
 
@@ -255,29 +257,32 @@ function playNext() {
   if (playingIdx.value >= sequence.value.length) {
     if (loopEnabled.value) {
       playingIdx.value = 0
+      if (speedTrainerRunning.value) bpm.value = Math.max(bpm.value, Math.min(trainerTargetBpm.value, bpm.value + 2))
     } else {
       stopPlay()
       if (speedTrainerRunning.value && bpm.value < trainerTargetBpm.value) {
         bpm.value = Math.min(trainerTargetBpm.value, bpm.value + 2)
-        setTimeout(startPlay, 500)
+        playTimeout = setTimeout(startPlay, 60000 / bpm.value)      // a beat of rest, then faster
       }
       return
     }
   }
 
   const note = sequence.value[playingIdx.value]
-  audio.playNoteImmediate(note.midiNote, note.dur, 0.5, soundName.value)
-
   const durFactor = { '4n':1, '8n':0.5, '16n':0.25, '32n':0.125 }[note.dur] || 0.5
-  const ms = (60 / bpm.value) * 1000 * (durFactor * 4)
-  
+  const ms = (60000 / bpm.value) * durFactor
+  audio.playNoteImmediate(note.midiNote, (ms / 1000) * 0.9, 0.5, soundName.value)
+
   playingIdx.value++
-  playTimeout = setTimeout(playNext, ms)
+  // counted from the start of the line, so the delays of the timers do not add up
+  nextAt = Math.max(nextAt + ms, performance.now())
+  playTimeout = setTimeout(playNext, nextAt - performance.now())
 }
 
 function toggleSpeedTrainer() {
   speedTrainerRunning.value = !speedTrainerRunning.value
   if (!speedTrainerRunning.value) stopPlay()
+  else if (!isPlaying.value) startPlay()
 }
 
 // ── IO ────────────────────────────────────────────────────────────────────────

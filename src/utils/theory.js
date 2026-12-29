@@ -35,6 +35,31 @@ export const SCALES = {
   'Bebop Dominante':      [0,2,4,5,7,9,10,11],
   'Bebop Maggiore':       [0,2,4,5,7,8,9,11],
   'Bebop Dorica':         [0,2,3,4,5,7,9,10],
+  'Frigio Dominante (7b9b13)': [0,1,4,5,7,8,10],
+  'Lidio Aumentato (Maj7#5)':  [0,2,4,6,8,9,11],
+}
+
+// The keys of SCALES are also what is saved, so they stay as they are; these are shown in English.
+const SCALE_NAMES_EN = {
+  'Ionio (Maj7)': 'Ionian (Maj7)', 'Dorico (m7)': 'Dorian (m7)', 'Frigio': 'Phrygian', 'Misolidio (7)': 'Mixolydian (7)',
+  'Lidio (Maj7#11)': 'Lydian (Maj7#11)', 'Altered (7alt)': 'Altered (7alt)', 'Minore Melodica': 'Melodic Minor',
+  'Diminuita (T/S)': 'Diminished (W/H)', 'Diminuita (S/T)': 'Diminished (H/W)', 'Esatonale': 'Whole Tone',
+  'Minore Pentatonica': 'Minor Pentatonic', 'Maggiore Pentatonica': 'Major Pentatonic', 'Blues': 'Blues',
+  'Minore Naturale (Aeolian)': 'Natural Minor (Aeolian)', 'Locrio': 'Locrian', 'Locrio #2': 'Locrian #2',
+  'Minore Armonica': 'Harmonic Minor', 'Lidio Dominante': 'Lydian Dominant', 'Misolidio b13': 'Mixolydian b13',
+  'Bebop Dominante': 'Bebop Dominant', 'Bebop Maggiore': 'Bebop Major', 'Bebop Dorica': 'Bebop Dorian',
+  'Frigio Dominante (7b9b13)': 'Phrygian Dominant (7b9b13)', 'Lidio Aumentato (Maj7#5)': 'Lydian Augmented (Maj7#5)',
+}
+export const scaleLabel = (name, lang) => (lang === 'en' && SCALE_NAMES_EN[name]) || name
+
+// The chord a scale stands for, as semitones above the root: C locrian -> 0 3 6 10. A b3 beside a
+// major 3rd is a #9; the major 3rd of the dorian bebop and the 7 of the dominant one are passing notes.
+export function chordOfScale(scale) {
+  const has = n => scale.includes(n)
+  const third = has(4) && !(has(2) && has(3)) ? 4 : has(3) ? 3 : null
+  const fifth = has(7) ? 7 : third === 4 && has(8) ? 8 : has(6) ? 6 : null
+  const seventh = has(10) ? 10 : third === 3 && fifth === 6 && has(9) ? 9 : has(11) ? 11 : null
+  return [0, third, fifth, seventh].filter(n => n !== null)
 }
 
 export const CAGED_SHAPES_MAJOR = {
@@ -77,7 +102,12 @@ export const INTERVAL_DEGREES = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6'
 export function getNoteIdx(note) {
   let i = NOTES.indexOf(note)
   if (i !== -1) return i
-  return NOTES_FLAT.indexOf(note)
+  i = NOTES_FLAT.indexOf(note)
+  if (i !== -1) return i
+  // the other spellings, found in flat keys above all: Cb, Fb, E#, B#, Bbb...
+  const m = String(note).match(/^([A-G])(#{1,2}|b{1,2})$/)
+  if (!m) return -1
+  return ('C D EF G A B'.indexOf(m[1]) + (m[2][0] === '#' ? m[2].length : -m[2].length) + 12) % 12
 }
 
 // ── Spelling by letter name ────────────────────────────────────────────────
@@ -162,6 +192,18 @@ export function spellScale(root, scaleName) {
   if (!intervals) return []
   const steps = SCALE_STEPS[scaleName] || intervals.map((_, k) => k)
   return intervals.map((i, k) => spellAbove(root, i, steps[k]))
+}
+
+// The twelve notes named as a scale on this root names them: Bb mixolydian has Eb and Ab, never D# and
+// G#. A root with two names (C#/Db) takes the one that reads better, the given one if they are close.
+export function namesInScale(root, scaleName) {
+  const pc = getNoteIdx(root)
+  const cost = r => spellScale(r, scaleName).reduce((sum, n) => sum + (n === null ? 9 : (n.length - 1) + (n.length > 2 ? 3 : 0) + (/^(Cb|Fb|E#|B#)$/.test(n) ? 1 : 0)), r === root ? -2 : 0)
+  const best = [...new Set([root, NOTES[pc], NOTES_FLAT[pc]])].sort((a, b) => cost(a) - cost(b))[0]
+  const spelled = spellScale(best, scaleName)
+  const out = [...(spelled.join('').includes('b') ? NOTES_FLAT : best.includes('#') || spelled.join('').includes('#') ? NOTES : ROOT_NAMES)]
+  spelled.forEach(n => { if (n && !/^(Cb|Fb|E#|B#)$|##|bb/.test(n)) out[getNoteIdx(n)] = n })
+  return out
 }
 
 // Note names of a chord spelled from its root (Bb7 → Bb D F Ab, Cdim7 → C Eb Gb Bbb).

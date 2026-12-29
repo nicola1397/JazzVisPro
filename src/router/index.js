@@ -21,6 +21,7 @@ const routes = [
   { path: '/transcribe',          component: () => import('../views/TranscribeView.vue'),           meta: { title:'title.transcribe',       fretboard:true, legend:false, game:'transcribe' } },
   { path: '/quiz',                component: () => import('../views/QuizView.vue'),                 meta: { title:'quiz.title',             fretboard:false,legend:false } },
   { path: '/functional-harmony',  component: () => import('../views/FunctionalHarmonyView.vue'),  meta: { title:'fh.title',               fretboard:false,legend:false } },
+  { path: '/ear-progressions',    component: () => import('../views/EarProgressionsView.vue'),      meta: { title:'title.ear-progressions', fretboard:false,legend:false } },
   { path: '/ear-training',        component: () => import('../views/EarTrainingView.vue'),          meta: { title:'title.ear-training',     fretboard:false,legend:false } },
   { path: '/interval-ear-training', component: () => import('../views/IntervalEarTrainingView.vue'), meta: { title:'title.interval-ear-training', fretboard:false, legend:false } },
   { path: '/chord-voicing',       component: () => import('../views/ChordVoicingView.vue'),         meta: { title:'title.chord-voicing',    fretboard:false,legend:false } },

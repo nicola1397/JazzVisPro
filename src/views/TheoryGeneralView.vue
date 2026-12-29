@@ -154,12 +154,13 @@
                   <svg viewBox="0 0 60 80" xmlns="http://www.w3.org/2000/svg">
                     <g stroke="var(--jd-line-strong)" stroke-width="0.5">
                       <line v-for="y in [10, 22, 34, 46, 58]" :key="y" x1="5" :y1="y" x2="55" :y2="y" />
+                      <line x1="22" y1="70" x2="42" y2="70" />
                     </g>
                     <g fill="var(--jd-amber)">
-                      <!-- root, third, fifth always sit on consecutive lines: the accidentals change the quality -->
-                      <ellipse v-for="cy in [58, 46, 34]" :key="cy" cx="32" :cy="cy" rx="6" ry="4" :transform="`rotate(-20 32 ${cy})`" />
-                      <text v-if="triad.third" x="14" y="50" fill="var(--jd-amber)" font-size="13" font-family="var(--jd-display)" font-style="italic">{{ triad.third }}</text>
-                      <text v-if="triad.fifth" x="14" y="38" fill="var(--jd-amber)" font-size="13" font-family="var(--jd-display)" font-style="italic">{{ triad.fifth }}</text>
+                      <!-- C on its ledger line, then E and G on the first two lines: the accidentals change the quality -->
+                      <ellipse v-for="cy in [70, 58, 46]" :key="cy" cx="32" :cy="cy" rx="6" ry="4" :transform="`rotate(-20 32 ${cy})`" />
+                      <text v-if="triad.third" x="14" y="62" fill="var(--jd-amber)" font-size="13" font-family="var(--jd-display)" font-style="italic">{{ triad.third }}</text>
+                      <text v-if="triad.fifth" x="14" y="50" fill="var(--jd-amber)" font-size="13" font-family="var(--jd-display)" font-style="italic">{{ triad.fifth }}</text>
                     </g>
                   </svg>
                 </div>

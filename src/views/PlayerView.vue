@@ -304,14 +304,21 @@
               <button @click="pb.transposeOctave(-1)"><span>−1</span></button>
             </div>
           </div>
+          <div class="jd-pitch-group">
+            <span class="jd-pitch-label">{{ t('kc.label') }}<template v-if="pb.steps.length"> · {{ keyLine }}</template></span>
+            <select v-model="pb.keyCycle" class="jd-select" :aria-label="t('kc.label')">
+              <option value="off">{{ t('kc.off') }}</option>
+              <option v-for="(_, k) in KEY_CYCLES" :key="k" :value="k">{{ t('kc.' + k) }}</option>
+            </select>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- ───── PROGRESSION ─────────────────────────────────────── -->
     <div id="progression-steps" class="progression-steps-container jd-steps">
-      <ProgressionStep v-for="(step, idx) in pb.steps" :key="step.id" :step="step" :index="idx" :active="step.active"
-        @remove="pb.removeStep(idx)" @update="(f, v) => pb.updateStep(idx, f, v)"
+      <ProgressionStep v-for="(step, idx) in pb.shownSteps" :key="step.id" :step="step" :index="idx" :active="step.active"
+        @reorder="pb.reorderStep" @remove="pb.removeStep(idx)" @update="(f, v) => pb.updateStep(idx, f, v)"
         @select="(sh, ct) => pb.selectStep(idx, sh, ct)" />
     </div>
 
@@ -356,6 +363,7 @@ import { computed, ref, watch } from 'vue'
 import { usePlaybackStore } from '../stores/playback.js'
 import { useAudioStore } from '../stores/audio.js'
 import { useI18n } from '../composables/useI18n.js'
+import { KEY_CYCLES, keyText } from '../utils/transpose.js'
 import ProgressionStep from '../components/player/ProgressionStep.vue'
 
 const pb = usePlaybackStore()
@@ -375,6 +383,9 @@ function commitBpm() {
     bpmInput.value = String(pb.bpm)
   }
 }
+
+// 'Eb', or 'Eb · poi Ab' when every chorus moves on
+const keyLine = computed(() => (pb.nextKey ? t('kc.now').replace('{0}', keyText(pb.keyShown)).replace('{1}', keyText(pb.nextKey)) : keyText(pb.homeKey)))
 
 const metroSounds = computed(() => Object.keys(audio.METRONOME_SAMPLES))
 const chordSounds = computed(() => Object.keys(audio.CHORD_SOUNDS))
@@ -425,9 +436,10 @@ function exportProgression() {
     progression: pb.steps.map(s => ({
       root: s.root, scale: s.scale, bars: s.bars, beats: s.beats,
       denominator: s.denominator, chordName: s.chordName,
-      chordOctave: s.chordOctave, chordIntervals: s.chordIntervals,
+      chordOctave: s.chordOctave, chordIntervals: s.chordIntervals, section: s.section,
     })),
     bpm: pb.bpm,
+    key: keyText(pb.homeKey),
   }
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)

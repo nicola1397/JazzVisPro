@@ -296,6 +296,7 @@ function onGuitarNote({ midi }) {
       const ref = round.value.dots?.[0]
       spots.sort((a, b) => (ref ? Math.abs(a.f - ref.f) - Math.abs(b.f - ref.f) : a.f - b.f))
       if (spots.length) seqHit(spots[0].s, spots[0].f, true)
+      else { status.value = t('cr.out-of-view'); statusClass.value = '' }     // right note, but not on the part of the neck shown
     } else {
       status.value = t('cr.wrong-played').replace('{n}', pretty(neutralName(midi % 12)))
       statusClass.value = 'bad'

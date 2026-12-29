@@ -61,7 +61,7 @@ import { useI18n }       from '../composables/useI18n.js'
 import { useGuitarInput, fretboardPositionsForMidi, midiToName } from '../composables/useGuitarInput.js'
 import { readStorage, writeStorage } from '../composables/useLocalStorage.js'
 import { usePracticeStore } from '../stores/practice.js'
-import { NOTES, NOTES_FLAT, TUNINGS } from '../utils/theory.js'
+import { TUNINGS } from '../utils/theory.js'
 import { BASE_OCTAVES }  from '../utils/constants.js'
 import { stringName, paintArea, clearArea, flashWrong, positionsOfMidi, allPositions } from '../utils/fretRefs.js'
 import GuitarInputPanel  from '../components/shared/GuitarInputPanel.vue'
@@ -94,7 +94,7 @@ let targetNote = 0
 let targetString = null           // string index the note must be played on (reference mode)
 let nextTimer = null
 
-const notes = () => (appStore.accidental === '#' ? NOTES : NOTES_FLAT)
+const notes = () => appStore.currentNotes
 
 function reset() {
   clearTimeout(nextTimer)

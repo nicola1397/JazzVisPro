@@ -129,7 +129,7 @@
 
         <!-- Status text -->
         <div class="tuner-instr" style="color:var(--jd-muted); font-family:var(--jd-mono); font-size:10px; text-transform:uppercase; letter-spacing:2px; position:relative; z-index:1;">
-          {{ tuner.statusText.value || t('tuner.status') }}
+          {{ tuner.error.value ? t('gi.err-' + tuner.error.value) : t('tuner.status') }}
         </div>
       </section>
 
@@ -143,7 +143,7 @@
         <div class="tuner-strings-grid" style="position:relative; z-index:1; margin-top:4px;">
           <div
             v-for="s in STRINGS"
-            :key="s.name"
+            :key="s.str"
             class="tuner-string-btn"
             style="padding:12px 6px;"
             @click="playRef(s.freq)"
@@ -164,11 +164,12 @@ import { useI18n }       from '../composables/useI18n.js'
 import { useAudioStore } from '../stores/audio.js'
 import { useAppStore }   from '../stores/app.js'
 import { useTuner }      from '../composables/useTuner.js'
+import { getAbsoluteNote } from '../utils/theory.js'
 
 const { t }      = useI18n()
 const audioStore = useAudioStore()
 const appStore   = useAppStore()
-const tuner      = useTuner(audioStore)
+const tuner      = useTuner()
 
 // ─── STROBE LOGIC ─────────────────────────────────────────────────────────────
 const strobeRotation = ref(0)
@@ -209,14 +210,12 @@ onUnmounted(() => {
   if (rafId) cancelAnimationFrame(rafId)
 })
 
-const STRINGS = [
-  { name:'E', str:'6ª', freq:82.41,  hz:82  },
-  { name:'A', str:'5ª', freq:110,    hz:110 },
-  { name:'D', str:'4ª', freq:146.83, hz:147 },
-  { name:'G', str:'3ª', freq:196,    hz:196 },
-  { name:'B', str:'2ª', freq:246.94, hz:247 },
-  { name:'E', str:'1ª', freq:329.63, hz:330 },
-]
+// The open strings of the tuning in use, from the 6th
+const STRINGS = computed(() => [5, 4, 3, 2, 1, 0].map(s => {
+  const midi = getAbsoluteNote(appStore.currentTuning, s, 0)
+  const freq = 440 * 2 ** ((midi - 69) / 12)
+  return { name: appStore.currentNotes[midi % 12], str: `${s + 1}ª`, freq, hz: Math.round(freq) }
+}))
 
 const centsLabel = computed(() => {
   if (!tuner.isActive.value || !tuner.detectedNote.value || tuner.detectedNote.value === '–') return 'STANDBY'

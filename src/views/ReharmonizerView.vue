@@ -65,6 +65,7 @@ const analyzed  = ref(false)
 
 function quality(rest) {
   if (!rest) return 'maj'
+  rest = rest.replace(/^M(?!aj)/, 'maj')      // CM7 is Cmaj7
   if (rest.includes('m7b5') || rest.includes('ø'))         return 'm7b5'
   if (rest.includes('dim7') || rest.includes('°7'))         return 'dim7'
   if (rest.includes('dim')  || rest.includes('°'))          return 'dim'
@@ -106,7 +107,8 @@ function getSubs(rootName, qual) {
     // a dim7 is a 7b9 without its root, a semitone below any of its notes
     for (const o of [11, 2, 5, 8]) subs.push({ chord:`${note(o)}7b9`, label: t('rh.dim-as-dom') })
   }
-  subs.push({ chord:`${note(7)}7`, label: t('rh.sec-dom') })            // the V7 of this chord
+  // the V7 of this chord; a diminished chord is never a point of arrival
+  if (!['dim', 'dim7', 'm7b5'].includes(qual)) subs.push({ chord:`${note(7)}7`, label: t('rh.sec-dom') })
   return subs
 }
 
@@ -117,7 +119,7 @@ function analyze() {
   tokens.forEach(chordStr => {
     const p = parseChord(chordStr)
     if (!p) return
-    const qual = quality(p.rest)
+    const qual = quality(p.quality)
     const subs = getSubs(p.root, qual)
     results.value.push({ original: chordStr, subs })
   })

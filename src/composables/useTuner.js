@@ -1,16 +1,12 @@
 import { ref } from 'vue'
 import { NOTES } from '../utils/theory.js'
-import AutocorrWorker from '../workers/autocorrelation.worker.js?worker'
+import PitchWorker from '../workers/pitch.worker.js?worker'
 
-const STD_STRINGS = [
-  { name:'E2', freq:82.41 }, { name:'A2', freq:110.00 },
-  { name:'D3', freq:146.83 }, { name:'G3', freq:196.00 },
-  { name:'B3', freq:246.94 }, { name:'E4', freq:329.63 },
-]
+const RANGE = { minFreq: 50, maxFreq: 1600 }
 
-export function useTuner(audioStore) {
+export function useTuner() {
   const isActive    = ref(false)
-  const statusText  = ref('')
+  const error       = ref('')      // as in useGuitarInput: '', 'unsupported', 'denied', 'no-device', 'generic'
   const detectedNote = ref('')
   const detectedFreq = ref(0)
   const detectedCents = ref(0)
@@ -23,29 +19,36 @@ export function useTuner(audioStore) {
   let worker        = null
   let freqBuf       = []
   let lastDisplay   = 0
-
-  const strings = STD_STRINGS
+  let busy          = false        // one analysis at a time
+  let session       = 0            // a start left behind by a stop gives the microphone back
 
   async function start() {
+    const mine = ++session
+    error.value = ''
+    if (!navigator.mediaDevices?.getUserMedia) { error.value = 'unsupported'; return }
     try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error("Il tuo browser o la tua connessione (non HTTPS) non supportano l'accesso al microfono.")
-      }
-      tunerStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+      // The raw signal: the browser's voice processing fades a held note and shifts its level
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+      if (mine !== session) { stream.getTracks().forEach(t => t.stop()); return }
+      tunerStream = stream
       tunerCtx  = new (window.AudioContext || window.webkitAudioContext)()
       analyser  = tunerCtx.createAnalyser()
-      analyser.fftSize = 4096
+      analyser.fftSize = tunerCtx.sampleRate > 96000 ? 16384 : tunerCtx.sampleRate > 48000 ? 8192 : 4096
       tunerCtx.createMediaStreamSource(tunerStream).connect(analyser)
-      worker = new AutocorrWorker()
-      worker.onmessage = ({ data: { freq } }) => _onFreq(freq > 50 && freq < 1600 ? freq : null)
+      worker = new PitchWorker()
+      worker.onmessage = ({ data: { freq } }) => { busy = false; _onFreq(freq > 0 ? freq : null) }
+      busy = false
       isActive.value = true
       _detect()
     } catch (e) {
-      statusText.value = `Microfono non disponibile: ${e.message}`
+      if (mine !== session) return
+      stop()
+      error.value = ['NotAllowedError', 'SecurityError'].includes(e?.name) ? 'denied' : e?.name === 'NotFoundError' ? 'no-device' : 'generic'
     }
   }
 
   function stop() {
+    session++
     isActive.value = false
     if (animFrame) cancelAnimationFrame(animFrame)
     if (tunerStream) tunerStream.getTracks().forEach(t => t.stop())
@@ -61,10 +64,12 @@ export function useTuner(audioStore) {
 
   function _detect() {
     if (!isActive.value) return
+    animFrame = requestAnimationFrame(_detect)
+    if (busy) return
     const buf = new Float32Array(analyser.fftSize)
     analyser.getFloatTimeDomainData(buf)
-    worker.postMessage({ buffer: buf, sampleRate: tunerCtx.sampleRate })
-    animFrame = requestAnimationFrame(_detect)
+    busy = true
+    worker.postMessage({ buffer: buf, sampleRate: tunerCtx.sampleRate, ...RANGE }, [buf.buffer])
   }
 
   function _onFreq(freq) {
@@ -114,7 +119,6 @@ export function useTuner(audioStore) {
   }
 
   return {
-    isActive, statusText, detectedNote, detectedFreq, detectedCents, tuneColor,
-    strings, start, stop,
+    isActive, error, detectedNote, detectedFreq, detectedCents, tuneColor, start, stop,
   }
 }
